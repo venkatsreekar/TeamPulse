@@ -1,0 +1,18 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+out/
+.next/
+.cache/
+.tmp/
+.strapi/
+npm-debug.log*

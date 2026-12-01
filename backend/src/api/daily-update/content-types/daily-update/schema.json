@@ -1,0 +1,48 @@
+{
+  "kind": "collectionType",
+  "collectionName": "daily_updates",
+  "info": {
+    "singularName": "daily-update",
+    "pluralName": "daily-updates",
+    "displayName": "DailyUpdate",
+    "description": "Structured daily standup update (one per developer per Asia/Kolkata date)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "date": {
+      "type": "date",
+      "required": true
+    },
+    "yesterday": {
+      "type": "text",
+      "required": true
+    },
+    "today": {
+      "type": "text",
+      "required": true
+    },
+    "hasBlockers": {
+      "type": "boolean",
+      "default": false,
+      "required": true
+    },
+    "blockerDetails": {
+      "type": "text",
+      "required": false
+    },
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "uniqueKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": true
+    }
+  }
+}

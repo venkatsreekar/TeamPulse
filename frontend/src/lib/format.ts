@@ -1,0 +1,41 @@
+import type { SanitizedUser } from '@/types/teampulse';
+
+export function getUserDisplayName(user?: SanitizedUser | null): string {
+  if (!user) return 'Unknown User';
+  return user.teamProfile?.displayName?.trim() || user.email;
+}
+
+export function getUserInitials(user?: SanitizedUser | null): string {
+  const name = getUserDisplayName(user);
+  const parts = name.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length === 0) return 'TP';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+export function formatCalendarDate(dateValue?: string | null): string {
+  if (!dateValue) return '—';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateValue);
+  if (!match) return dateValue;
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function formatTimestamp(iso?: string | null): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}

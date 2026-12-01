@@ -1,0 +1,1231 @@
+{
+  "info": {
+    "name": "TeamPulse Day 1 Backend API",
+    "description": "End-to-end Postman test suite for TeamPulse Strapi 5 + PostgreSQL backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:1337/api" },
+    { "key": "adminEmail", "value": "admin@teampulse.local" },
+    { "key": "adminPassword", "value": "" },
+    { "key": "adminJwt", "value": "" },
+    { "key": "leadJwt", "value": "" },
+    { "key": "dev1Jwt", "value": "" },
+    { "key": "dev2Jwt", "value": "" },
+    { "key": "leadId", "value": "" },
+    { "key": "dev1Id", "value": "" },
+    { "key": "dev2Id", "value": "" },
+    { "key": "taskDocId", "value": "" },
+    { "key": "dailyUpdateDocId", "value": "" },
+    { "key": "blockerDocId", "value": "" },
+    { "key": "articleDocId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & Public Signup Blocked",
+      "item": [
+        {
+          "name": "Public Register Blocked (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Public signup is blocked with 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"hacker@teampulse.local\",\n  \"email\": \"hacker@teampulse.local\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/local/register"
+          }
+        },
+        {
+          "name": "Unauthenticated Dashboard Blocked (Expect 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unauthenticated access returns 401 or 403', () => pm.expect([401, 403]).to.include(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard/summary"
+          }
+        },
+        {
+          "name": "Admin Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('adminJwt', json.jwt);",
+                  "pm.test('No sensitive fields exposed', () => {",
+                  "  pm.expect(json.user.password).to.be.undefined;",
+                  "  pm.expect(json.user.resetPasswordToken).to.be.undefined;",
+                  "  pm.expect(json.user.confirmationToken).to.be.undefined;",
+                  "  pm.expect(json.user.role.name).to.eql('Admin');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/local"
+          }
+        },
+        {
+          "name": "Get Current User (/users/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Includes role and teamProfile, no password', () => {",
+                  "  pm.expect(json.role.name).to.eql('Admin');",
+                  "  pm.expect(json.teamProfile.displayName).to.eql('System Admin');",
+                  "  pm.expect(json.password).to.be.undefined;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "url": "{{baseUrl}}/users/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Team Members (Admin Provisioning & Role Enforcement)",
+      "item": [
+        {
+          "name": "Create Team Lead (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const resData = pm.response.json().data;",
+                  "pm.collectionVariables.set('leadId', String(data.id));",
+                  "pm.test('Sanitized user & profile returned', () => {",
+                  "  pm.expect(resData.role.name).to.eql('Team Lead');",
+                  "  pm.expect(resData.teamProfile.displayName).to.eql('Priya Nair');",
+                  "  pm.expect(resData.password).to.be.undefined;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Priya Nair\",\n  \"email\": \"lead@teampulse.local\",\n  \"initialPassword\": \"Lead@12345\",\n  \"designation\": \"Engineering Lead\",\n  \"department\": \"Platform\",\n  \"role\": \"Team Lead\"\n}"
+            },
+            "url": "{{baseUrl}}/team-members"
+          }
+        },
+        {
+          "name": "Duplicate Email Rejected (Expect 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Duplicate email returns 409', () => pm.response.to.have.status(409));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Duplicate Lead\",\n  \"email\": \"LEAD@teampulse.local\",\n  \"initialPassword\": \"Lead@12345\",\n  \"designation\": \"Lead\",\n  \"department\": \"Platform\",\n  \"role\": \"Team Lead\"\n}"
+            },
+            "url": "{{baseUrl}}/team-members"
+          }
+        },
+        {
+          "name": "Create Developer 1 (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('dev1Id', String(pm.response.json().data.id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Arjun Mehta\",\n  \"email\": \"dev1@teampulse.local\",\n  \"initialPassword\": \"Dev@12345\",\n  \"designation\": \"Senior Backend Developer\",\n  \"department\": \"Platform\",\n  \"role\": \"Developer\"\n}"
+            },
+            "url": "{{baseUrl}}/team-members"
+          }
+        },
+        {
+          "name": "Create Developer 2 (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('dev2Id', String(pm.response.json().data.id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Sneha Rao\",\n  \"email\": \"dev2@teampulse.local\",\n  \"initialPassword\": \"Dev@12345\",\n  \"designation\": \"Frontend Developer\",\n  \"department\": \"Web\",\n  \"role\": \"Developer\"\n}"
+            },
+            "url": "{{baseUrl}}/team-members"
+          }
+        },
+        {
+          "name": "Team Lead Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('leadJwt', pm.response.json().jwt);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"lead@teampulse.local\",\n  \"password\": \"Lead@12345\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/local"
+          }
+        },
+        {
+          "name": "Developer 1 Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('dev1Jwt', pm.response.json().jwt);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"dev1@teampulse.local\",\n  \"password\": \"Dev@12345\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/local"
+          }
+        },
+        {
+          "name": "Developer 2 Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('dev2Jwt', pm.response.json().jwt);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"dev2@teampulse.local\",\n  \"password\": \"Dev@12345\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/local"
+          }
+        },
+        {
+          "name": "Team Lead Cannot Create Member (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Team Lead receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{leadJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Test\",\n  \"email\": \"unauth@teampulse.local\",\n  \"initialPassword\": \"Test@12345\",\n  \"designation\": \"Dev\",\n  \"department\": \"Eng\",\n  \"role\": \"Developer\"\n}"
+            },
+            "url": "{{baseUrl}}/team-members"
+          }
+        },
+        {
+          "name": "Developer Cannot Change Role (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Developer receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Admin\"\n}"
+            },
+            "url": "{{baseUrl}}/team-members/{{dev1Id}}/role"
+          }
+        },
+        {
+          "name": "List Active Team Members",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const resData = pm.response.json().data;",
+                  "pm.test('Contains 4 members with sanitized fields', () => {",
+                  "  pm.expect(resData.length).to.eql(4);",
+                  "  pm.expect(resData[0].password).to.be.undefined;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{dev1Jwt}}" }],
+            "url": "{{baseUrl}}/team-members?activeOnly=true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Tasks",
+      "item": [
+        {
+          "name": "Create Task (Team Lead -> Dev1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const resData = pm.response.json().data;",
+                  "pm.collectionVariables.set('taskDocId', resData.documentId);",
+                  "pm.test('createdBy derived from Lead JWT', () => {",
+                  "  pm.expect(resData.createdBy.email).to.eql('lead@teampulse.local');",
+                  "  pm.expect(resData.assignee.email).to.eql('dev1@teampulse.local');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{leadJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Implement JWT Auth Middleware\",\n    \"description\": \"Verify JWT expiration and blocked users\",\n    \"priority\": \"High\",\n    \"dueDate\": \"2026-12-05\",\n    \"assignee\": {{dev1Id}}\n  }\n}"
+            },
+            "url": "{{baseUrl}}/tasks"
+          }
+        },
+        {
+          "name": "Developer Cannot Create Task (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Developer receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Unauthorized Task\",\n    \"description\": \"Should fail\",\n    \"assignee\": {{dev1Id}}\n  }\n}"
+            },
+            "url": "{{baseUrl}}/tasks"
+          }
+        },
+        {
+          "name": "Dev1 Updates Status Only (Expect 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status updated to In Progress', () => pm.expect(pm.response.json().data.status).to.eql('In Progress'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"status\": \"In Progress\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/tasks/{{taskDocId}}"
+          }
+        },
+        {
+          "name": "Dev1 Cannot Edit Priority (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Developer editing priority returns 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"priority\": \"Low\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/tasks/{{taskDocId}}"
+          }
+        },
+        {
+          "name": "Dev2 Cannot View Dev1 Task (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Dev2 receives 403 for unassigned task', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{dev2Jwt}}" }],
+            "url": "{{baseUrl}}/tasks/{{taskDocId}}"
+          }
+        },
+        {
+          "name": "Dev2 List Tasks Shows Only Assigned (Empty)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Dev2 sees 0 tasks', () => pm.expect(pm.response.json().data.length).to.eql(0));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{dev2Jwt}}" }],
+            "url": "{{baseUrl}}/tasks"
+          }
+        },
+        {
+          "name": "Delete Task Route Disabled (Expect 404/405)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Delete route is disabled', () => pm.expect([404, 405]).to.include(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "url": "{{baseUrl}}/tasks/{{taskDocId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Daily Updates",
+      "item": [
+        {
+          "name": "Submit Daily Update (Dev1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const resData = pm.response.json().data;",
+                  "pm.collectionVariables.set('dailyUpdateDocId', resData.documentId);",
+                  "pm.test('uniqueKey is never exposed', () => pm.expect(resData.uniqueKey).to.be.undefined);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"yesterday\": \"Set up PostgreSQL schemas\",\n    \"today\": \"Implement role policies\",\n    \"hasBlockers\": false\n  }\n}"
+            },
+            "url": "{{baseUrl}}/daily-updates"
+          }
+        },
+        {
+          "name": "Duplicate Daily Update Same Date (Expect 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Duplicate daily update returns 409', () => pm.response.to.have.status(409));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"yesterday\": \"Duplicate\",\n    \"today\": \"Should fail\",\n    \"hasBlockers\": false\n  }\n}"
+            },
+            "url": "{{baseUrl}}/daily-updates"
+          }
+        },
+        {
+          "name": "Team Lead Cannot Submit Daily Update (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Team Lead receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{leadJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"yesterday\": \"Lead standup\",\n    \"today\": \"Should fail\",\n    \"hasBlockers\": false\n  }\n}"
+            },
+            "url": "{{baseUrl}}/daily-updates"
+          }
+        },
+        {
+          "name": "Dev1 Edits Own Daily Update (Expect 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const resData = pm.response.json().data;",
+                  "pm.test('blockerDetails updated', () => pm.expect(resData.hasBlockers).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"hasBlockers\": true,\n    \"blockerDetails\": \"Waiting on link-table constraint\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/daily-updates/{{dailyUpdateDocId}}"
+          }
+        },
+        {
+          "name": "Dev2 Cannot Edit Dev1 Update (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Dev2 receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev2Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"today\": \"Tampered\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/daily-updates/{{dailyUpdateDocId}}"
+          }
+        },
+        {
+          "name": "Admin Cannot Edit Dev1 Update (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Admin receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"today\": \"Admin tamper\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/daily-updates/{{dailyUpdateDocId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Blockers & Knowledge Library",
+      "item": [
+        {
+          "name": "Admin Cannot Report Blocker (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Admin cannot report blocker (403)', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Admin Blocker Attempt\",\n    \"description\": \"Only Developers can report blockers\",\n    \"severity\": \"Low\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers"
+          }
+        },
+        {
+          "name": "Team Lead Cannot Report Blocker (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Team Lead cannot report blocker (403)', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{leadJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Lead Blocker Attempt\",\n    \"description\": \"Only Developers can report blockers\",\n    \"severity\": \"Medium\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers"
+          }
+        },
+        {
+          "name": "Dev1 Reports Blocker",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('blockerDocId', pm.response.json().data.documentId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Postgres Unique Violation on Link Table\",\n    \"description\": \"Concurrent inserts need server unique key\",\n    \"severity\": \"High\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers"
+          }
+        },
+        {
+          "name": "Dev1 Cannot Assign Blocker (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Developer cannot assign blocker (403)', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"assignedTo\": {{dev2Id}}\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers/{{blockerDocId}}"
+          }
+        },
+        {
+          "name": "Team Lead Assigns Blocker to Dev1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Assigned to Dev1', () => pm.expect(pm.response.json().data.assignedTo.email).to.eql('dev1@teampulse.local'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{leadJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"assignedTo\": {{dev1Id}},\n    \"status\": \"In Progress\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers/{{blockerDocId}}"
+          }
+        },
+        {
+          "name": "Admin Updates Blocker Severity (Expect 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Severity updated by Admin', () => pm.expect(pm.response.json().data.severity).to.eql('Medium'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"severity\": \"Medium\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers/{{blockerDocId}}"
+          }
+        },
+        {
+          "name": "Dev1 Cannot Resolve Without Resolution Notes (Expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Missing resolutionNotes returns 400', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"status\": \"Resolved\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers/{{blockerDocId}}"
+          }
+        },
+        {
+          "name": "Dev1 Resolves Assigned Blocker",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const resData = pm.response.json().data;",
+                  "pm.test('Status Resolved and resolvedAt set', () => {",
+                  "  pm.expect(resData.status).to.eql('Resolved');",
+                  "  pm.expect(resData.resolvedAt).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"status\": \"Resolved\",\n    \"resolutionNotes\": \"Added private uniqueKey attribute backed by Postgres unique index\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/blockers/{{blockerDocId}}"
+          }
+        },
+        {
+          "name": "Dev2 Cannot Convert Unpermitted Blocker (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Dev2 receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev2Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Unauthorized Conversion\",\n    \"summary\": \"Should fail\",\n    \"content\": \"Should return 403\",\n    \"category\": \"Database\",\n    \"sourceBlocker\": \"{{blockerDocId}}\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/knowledge-articles"
+          }
+        },
+        {
+          "name": "Convert Resolved Blocker to Knowledge Article (Dev1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const resData = pm.response.json().data;",
+                  "pm.collectionVariables.set('articleDocId', resData.documentId);",
+                  "pm.test('sourceBlocker linked and sourceBlockerKey hidden', () => {",
+                  "  pm.expect(resData.sourceBlocker.documentId).to.eql(pm.collectionVariables.get('blockerDocId'));",
+                  "  pm.expect(resData.sourceBlockerKey).to.be.undefined;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev1Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Concurrency-Safe Uniqueness in Strapi 5 + Postgres\",\n    \"summary\": \"Use a private unique attribute computed server-side.\",\n    \"content\": \"Store a normalized server-derived unique key with Postgres unique index and handle SQLSTATE 23505 as HTTP 409.\",\n    \"category\": \"Database\",\n    \"sourceBlocker\": \"{{blockerDocId}}\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/knowledge-articles"
+          }
+        },
+        {
+          "name": "Duplicate Knowledge Article from Same Blocker (Expect 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Duplicate blocker conversion returns 409', () => pm.response.to.have.status(409));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{leadJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Duplicate Conversion\",\n    \"summary\": \"Should fail\",\n    \"content\": \"Should return 409\",\n    \"category\": \"Database\",\n    \"sourceBlocker\": \"{{blockerDocId}}\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/knowledge-articles"
+          }
+        },
+        {
+          "name": "Dev2 Reads Article (sourceBlocker Must Be Null)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const resData = pm.response.json().data;",
+                  "pm.test('Restricted sourceBlocker is redacted as null for Dev2', () => {",
+                  "  pm.expect(resData.sourceBlocker).to.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{dev2Jwt}}" }],
+            "url": "{{baseUrl}}/knowledge-articles/{{articleDocId}}"
+          }
+        },
+        {
+          "name": "Dev2 Cannot Edit Dev1 Article (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Non-author Dev2 receives 403', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{dev2Jwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Tampered Title\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/knowledge-articles/{{articleDocId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Dashboard & Account Deactivation",
+      "item": [
+        {
+          "name": "Team Lead Dashboard Summary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const resData = pm.response.json().data;",
+                  "pm.test('Team scope metrics derived from DB', () => {",
+                  "  pm.expect(resData.scope).to.eql('team');",
+                  "  pm.expect(resData.activeTeamMembers).to.eql(4);",
+                  "  pm.expect(resData.taskCounts.total).to.be.at.least(1);",
+                  "  pm.expect(resData.recentActivity.length).to.be.at.least(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{leadJwt}}" }],
+            "url": "{{baseUrl}}/dashboard/summary"
+          }
+        },
+        {
+          "name": "Dev2 Dashboard Summary (Scoped Empty)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const resData = pm.response.json().data;",
+                  "pm.test('Developer scope hides team totals', () => {",
+                  "  pm.expect(resData.scope).to.eql('developer');",
+                  "  pm.expect(resData.activeTeamMembers).to.be.undefined;",
+                  "  pm.expect(resData.taskCounts.total).to.eql(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{dev2Jwt}}" }],
+            "url": "{{baseUrl}}/dashboard/summary"
+          }
+        },
+        {
+          "name": "Admin Deactivates Dev2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('blocked is true', () => pm.expect(pm.response.json().data.blocked).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "url": "{{baseUrl}}/team-members/{{dev2Id}}/deactivate"
+          }
+        },
+        {
+          "name": "Cannot Assign Task to Inactive Dev2 (Expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Assigning to inactive user returns 400', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{leadJwt}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"title\": \"Task for Inactive User\",\n    \"description\": \"Should reject\",\n    \"assignee\": {{dev2Id}}\n  }\n}"
+            },
+            "url": "{{baseUrl}}/tasks"
+          }
+        },
+        {
+          "name": "Deactivated Dev2 Existing JWT Rejected (Expect 401/403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Existing JWT rejected after deactivation', () => pm.expect([401, 403]).to.include(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{dev2Jwt}}" }],
+            "url": "{{baseUrl}}/users/me"
+          }
+        },
+        {
+          "name": "Deactivated Dev2 Cannot Log In (Expect 400/403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Blocked user login rejected', () => pm.expect([400, 403]).to.include(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"dev2@teampulse.local\",\n  \"password\": \"Dev@12345\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/local"
+          }
+        }
+      ]
+    }
+  ]
+}

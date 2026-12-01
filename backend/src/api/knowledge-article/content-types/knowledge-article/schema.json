@@ -1,0 +1,56 @@
+{
+  "kind": "collectionType",
+  "collectionName": "knowledge_articles",
+  "info": {
+    "singularName": "knowledge-article",
+    "pluralName": "knowledge-articles",
+    "displayName": "KnowledgeArticle",
+    "description": "Reusable technical knowledge article optionally linked to a resolved blocker"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "summary": {
+      "type": "text",
+      "required": true
+    },
+    "content": {
+      "type": "text",
+      "required": true
+    },
+    "sourceUrl": {
+      "type": "string",
+      "required": false
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": ["Frontend", "Backend", "Database", "DevOps", "Other"],
+      "default": "Other",
+      "required": true
+    },
+    "author": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "sourceBlocker": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::blocker.blocker"
+    },
+    "sourceBlockerKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": false
+    }
+  }
+}

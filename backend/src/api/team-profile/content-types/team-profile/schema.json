@@ -1,0 +1,40 @@
+{
+  "kind": "collectionType",
+  "collectionName": "team_profiles",
+  "info": {
+    "singularName": "team-profile",
+    "pluralName": "team-profiles",
+    "displayName": "TeamProfile",
+    "description": "Extended team member profile linked 1-to-1 with a Strapi user"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "displayName": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 100
+    },
+    "designation": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 100
+    },
+    "department": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 100
+    },
+    "user": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user",
+      "inversedBy": "teamProfile"
+    }
+  }
+}

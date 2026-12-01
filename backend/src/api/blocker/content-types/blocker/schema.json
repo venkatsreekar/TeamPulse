@@ -1,0 +1,56 @@
+{
+  "kind": "collectionType",
+  "collectionName": "blockers",
+  "info": {
+    "singularName": "blocker",
+    "pluralName": "blockers",
+    "displayName": "Blocker",
+    "description": "Technical impediment reported and tracked through resolution"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "text",
+      "required": true
+    },
+    "severity": {
+      "type": "enumeration",
+      "enum": ["Low", "Medium", "High"],
+      "default": "Medium",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["Open", "In Progress", "Resolved"],
+      "default": "Open",
+      "required": true
+    },
+    "reportedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "assignedTo": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "resolutionNotes": {
+      "type": "text",
+      "required": false
+    },
+    "resolvedAt": {
+      "type": "datetime",
+      "required": false
+    }
+  }
+}

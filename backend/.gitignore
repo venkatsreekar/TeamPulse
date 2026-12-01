@@ -1,0 +1,15 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Strapi build & runtime artifacts
+node_modules/
+dist/
+build/
+.cache/
+.tmp/
+.strapi/
+public/uploads/*
+!public/uploads/.gitkeep
+npm-debug.log*
