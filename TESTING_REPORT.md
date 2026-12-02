@@ -55,34 +55,33 @@
 
 ## 4. Phase E — PostgreSQL Integrity Check & QA Artifact Cleanup Plan
 
-### Integrity Verification (`psql` against `teampulse` on `127.0.0.1:5433`)
-- `up_users`: `5` rows (`users_without_profile = 0`, `users_without_role = 0`)
-- `team_profiles`: `5` rows (`orphan_profiles = 0`)
-- `tasks`: `2` rows
-- `daily_updates`: `2` rows
-- `blockers`: `2` rows
-- `knowledge_articles`: `2` rows
+### Integrity Verification (`psql` against `teampulse` on `127.0.0.1:5433`, post-cleanup)
+- `up_users`: `4` rows (`users_without_profile = 0`, `users_without_role = 0`)
+- `team_profiles`: `4` rows (`orphan_profiles = 0`)
+- `tasks`: `3` rows
+- `daily_updates`: `1` row
+- `blockers`: `1` row
+- `knowledge_articles`: `1` row
 
 ### Records Classification
 
-**Protected Original Demo / Project Records (DO NOT DELETE):**
+**Protected Original Demo / Project Records (Preserved Intact):**
 - `up_users`:
   - `id=1` (`document_id='k0wp9dwxnnzt0tcdm8e0b31u'`, `admin@teampulse.local`, `Admin`, active)
   - `id=2` (`document_id='dtw3b1yd655mqy1ifvlogmh0'`, `lead@teampulse.local`, `Team Lead`, active)
   - `id=3` (`document_id='kgblphg4ldy3cl1ywj89vu6z'`, `dev1@teampulse.local`, `Developer`, active)
   - `id=4` (`document_id='ewi0nxul7swg4n53sw83g8bc'`, `dev2@teampulse.local`, `Developer`, deactivated historical member)
 - `team_profiles`: `id=1..4` linked 1:1 to `up_users id=1..4`
-- `tasks`: `id=1` (`ugr5mpa5al63z89ajwryf7b5`), `id=2` (`etpih5bbq8ehyhq860x96n5n`)
+- `tasks`: original demo tasks (`ugr5mpa5al63z89ajwryf7b5`, `etpih5bbq8ehyhq860x96n5n`) and workspace tasks preserved
 - `daily_updates`: `id=1` (`odejlpcki0ytff5l72bwarnd`, user `dev1`)
 - `blockers`: `id=1` (`bmgaq7tffxexrure0r32eech`, reportedBy/assignedTo `dev1`)
 - `knowledge_articles`: `id=1` (`pq3gy1rfkv2h18bxegdr2nme`, sourceBlocker `bmgaq7tffxexrure0r32eech`, author `dev1`)
 
-**Identified Day 3 QA Artifacts (Pending Explicit User Approval Before Deletion):**
-None of the Day 4 checks created new rows. The following 5 isolated QA records originate strictly from Day 3 verification and have zero dependencies from demo records:
+**Removed Day 3 QA Artifacts (Deleted on User Approval in Atomic Transaction):**
 1. `knowledge_articles id=2` (`document_id='tuslfsnfyz4lvjlqzmv3y8n2'`, title `'Day 3 Blocker Fix 1796116970071 #0'`, author user `id=5`, sourceBlocker `huvznv6up1qgosndyvou3hr2`)
-2. `blockers id=2` (`document_id='huvznv6up1qgosndyvou3hr2'`, title `'Day 3 Test Blocker 1796116970071'`, reportedBy/assignedTo user `id=5`)
+2. `blockers id=2` (`document_id='huvznv6up1qgosndyvou3hr2'`, title `'Day 3 Test Blocker 1796116970071'`, reportedBy user `id=5`)
 3. `daily_updates id=2` (`document_id='novzbgmbr426x1qg8bivlfkg'`, date `'2026-12-02'`, `unique_key='5:2026-12-02'`, user `id=5`)
 4. `team_profiles id=5` (`document_id='remp8a8auknyglbkhxuj9dvn'`, displayName `'QA Engineer Temp'`, linked to user `id=5`)
-5. `up_users id=5` (`document_id='dh2q9yxfspmg1xmo1s1drab1'`, email `'day3.qa.1796116970071@teampulse.local'`, deactivated)
+5. `up_users id=5` (`document_id='dh2q9yxfspmg1xmo1s1drab1'`, email `'day3.qa.1796116970071@teampulse.local'`, blocked) plus all associated Strapi link rows.
 
-**Status:** Preserved intact pending explicit user confirmation of the deletion order above.
+**Status:** Deleted cleanly with `COMMIT`; post-cleanup integrity checks confirmed `orphan_profiles = 0`, `users_without_profile = 0`, and `users_without_role = 0`.

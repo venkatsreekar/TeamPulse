@@ -14,6 +14,3 @@
 
 5. **Interactive Browser Visual Testing Across Viewports (Day 4 Environment Constraint)**
    - During Day 4 QA, Chrome remote debugging (`DevToolsActivePort`) was unavailable and `playwright` was not installed in the workspace. End-to-end HTTP/SSR rendering, BFF cookie behavior, API/RBAC contracts, and responsive CSS classes (`AppShell.tsx` `min-w-0` and modal `max-h-[90vh] overflow-y-auto`) were verified via source inspection, production builds, and live HTTP test suites; interactive pixel/screenshot verification across all target viewports (`1440x900` down to `360x800`) remains pending a browser-attached environment.
-
-6. **Day 3 QA Database Records Retained Pending Approval**
-   - Five isolated Day 3 QA test rows (temporary user `id=5` `day3.qa.1796116970071@teampulse.local` plus its associated `team_profiles`, `daily_updates`, `blockers`, and `knowledge_articles` rows listed in [TESTING_REPORT.md](TESTING_REPORT.md)) remain in PostgreSQL awaiting explicit user approval for cleanup.
