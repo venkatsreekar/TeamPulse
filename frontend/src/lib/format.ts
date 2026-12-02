@@ -1,5 +1,28 @@
 import type { SanitizedUser } from '@/types/teampulse';
 
+const KOLKATA_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * Computes YYYY-MM-DD in Asia/Kolkata using explicit formatToParts(), independent of browser local timezone or UTC.
+ */
+export function getAsiaKolkataTodayString(input: Date = new Date()): string {
+  const parts = KOLKATA_DATE_FORMATTER.formatToParts(input);
+  const year = parts.find((p) => p.type === 'year')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  const day = parts.find((p) => p.type === 'day')?.value;
+
+  if (!year || !month || !day) {
+    throw new Error('Failed to build Asia/Kolkata date string');
+  }
+
+  return `${year}-${month}-${day}`;
+}
+
 export function getUserDisplayName(user?: SanitizedUser | null): string {
   if (!user) return 'Unknown User';
   return user.teamProfile?.displayName?.trim() || user.email;

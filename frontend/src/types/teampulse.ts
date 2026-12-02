@@ -50,6 +50,49 @@ export interface DailyUpdateSummary {
   updatedAt: string | null;
 }
 
+export type BlockerSeverity = 'Low' | 'Medium' | 'High';
+export type BlockerStatus = 'Open' | 'In Progress' | 'Resolved';
+
+export interface BlockerItem {
+  id: number | null;
+  documentId: string;
+  title: string;
+  description: string;
+  severity: BlockerSeverity;
+  status: BlockerStatus;
+  reportedBy: SanitizedUser | null;
+  assignedTo: SanitizedUser | null;
+  resolutionNotes: string | null;
+  resolvedAt: string | null;
+  hasKnowledgeArticle?: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export type KnowledgeCategory = 'Frontend' | 'Backend' | 'Database' | 'DevOps' | 'Other';
+
+export interface LinkedBlockerSummary {
+  documentId: string;
+  title: string;
+  status: BlockerStatus;
+  severity: BlockerSeverity;
+  resolvedAt: string | null;
+}
+
+export interface KnowledgeArticleItem {
+  id: number | null;
+  documentId: string;
+  title: string;
+  summary: string;
+  content: string;
+  sourceUrl: string | null;
+  category: KnowledgeCategory;
+  author: SanitizedUser | null;
+  sourceBlocker: LinkedBlockerSummary | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
 export interface RecentActivityItem {
   id: string;
   entityType: 'task' | 'daily-update' | 'blocker' | 'knowledge-article';

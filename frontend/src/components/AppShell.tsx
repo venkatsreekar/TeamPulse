@@ -24,16 +24,13 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const ACTIVE_NAV_ITEMS = [
+const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
   { href: '/tasks', label: 'Tasks', icon: TasksIcon },
-];
-
-const UPCOMING_DAY3_ITEMS = [
-  { label: 'Daily Updates', icon: UpdatesIcon },
-  { label: 'Blockers', icon: BlockersIcon },
-  { label: 'Knowledge Library', icon: KnowledgeIcon },
-  { label: 'Team', icon: TeamIcon },
+  { href: '/daily-updates', label: 'Daily Updates', icon: UpdatesIcon },
+  { href: '/blockers', label: 'Blockers', icon: BlockersIcon },
+  { href: '/knowledge', label: 'Knowledge Library', icon: KnowledgeIcon },
+  { href: '/team', label: 'Team', icon: TeamIcon },
 ];
 
 export default function AppShell({ user, children }: AppShellProps) {
@@ -90,7 +87,7 @@ export default function AppShell({ user, children }: AppShellProps) {
           Menu
         </p>
         <nav className="space-y-1">
-          {ACTIVE_NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
@@ -107,26 +104,6 @@ export default function AppShell({ user, children }: AppShellProps) {
                 <Icon className={isActive ? 'h-5 w-5 text-blue-600' : 'h-5 w-5 text-slate-400'} />
                 <span>{item.label}</span>
               </Link>
-            );
-          })}
-
-          {UPCOMING_DAY3_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                aria-disabled="true"
-                title="Scheduled for Day 3 implementation"
-                className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 cursor-not-allowed select-none"
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-5 w-5 text-slate-300" />
-                  <span>{item.label}</span>
-                </span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-                  Day 3
-                </span>
-              </div>
             );
           })}
         </nav>
