@@ -803,7 +803,7 @@ export default function TeamView({ user }: TeamViewProps) {
       {/* Deactivate Confirmation Modal (Admin Only) */}
       {isAdmin && deactivatingMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
             <h3 className="text-lg font-semibold text-slate-900">Deactivate Team Member?</h3>
             <p className="mt-2 text-sm text-slate-600">
               Are you sure you want to deactivate{' '}
