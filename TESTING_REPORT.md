@@ -13,7 +13,7 @@
 | Backend Production Build | `cd backend; npm run build` | `0` | Pass (`strapi build` compiled TS and admin panel; zero backend source edits made afterward) |
 | Frontend TypeScript | `cd frontend; npx tsc --noEmit` | `0` | Pass (0 errors) |
 | Frontend ESLint | `cd frontend; npm run lint` | `0` | Pass (0 errors/warnings) |
-| Frontend Production Build | `cd frontend; npm run build` | `0` | Pass (`next build` compiled all 13 routes and 17 API routes cleanly) |
+| Frontend Production Build | `cd frontend; npm run build` | `0` | Pass (`next build` compiled all 13 routes and 18 API routes cleanly) |
 
 ---
 
@@ -23,7 +23,7 @@
 - **Command:** `node "...\scratch\verify-day4.mjs"`
 - **Result:** `exit code 0` — **11/11 suites passed, 0 failed, 0 skipped**:
   1. Unauthenticated access redirects (`307` on `/dashboard`, `/tasks`, `/daily-updates`, `/blockers`, `/knowledge`, `/team`), `/login` public `200`, `401/403` on all 7 BFF `GET` collections, public `/api/auth/local/register` blocked (`403`).
-  2. CSRF origin enforcement (`Origin: https://evil.example`, `Sec-Fetch-Site: cross-site`, mismatched `Referer`) blocked (`403`) on all 13 mutating BFF routes.
+  2. CSRF origin enforcement (`Origin: https://evil.example`, `Sec-Fetch-Site: cross-site`, mismatched `Referer`) blocked (`403`) on all 14 mutating BFF routes.
   3. Invalid credentials rejected, deactivated user (`dev2@teampulse.local`) login rejected (`403`), forged JWT rejected (`401`) and cleared (`Max-Age=0`).
   4. Admin, Team Lead, and Developer logins set `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` (`NODE_ENV=production`) cookies with zero JWTs/secrets in JSON; `/api/auth/logout` clears cookie (`Max-Age=0`).
   5. Authenticated SSR HTML renders (`200`) across all 6 protected routes for all 3 roles with zero JWTs, passwords, or internal tokens exposed in HTML, and `/login` redirects (`307`) when already signed in.
@@ -32,7 +32,7 @@
   8. Daily Updates filtering (`date`, `user`), Developer isolation & IDOR (`403` on peer update), duplicate `(user, date)` enforcement (`409`), missing `blockerDetails` rejection (`400`), Admin/Team Lead read-only enforcement (`403` on `POST`/`PUT`), and `404` on invalid ID verified.
   9. Blockers filtering (`status`, `severity`, `assignedTo`, `q`), `hasKnowledgeArticle` flag, Developer scoping & peer IDOR (`403`), Admin/Team Lead `POST` rejection (`403`), inactive assignee rejection (`400`), and `404` on invalid ID verified.
   10. Knowledge Library filtering (`category`, `q`), `sourceBlocker` redaction (`null` for unpermitted Developer, populated for Team Lead), non-author edit rejection (`403`), duplicate blocker conversion conflict (`409`), unpermitted blocker conversion (`403`), and `404` on invalid ID verified.
-  11. Team Directory `activeOnly=true` filtering (`3` active vs `5` total), role/search filtering, zero leaked password/reset tokens, duplicate email `409`, Admin self-deactivation/self-demotion protection, and Team Lead/Developer `403` enforcement verified.
+  11. Team Directory `activeOnly=true` filtering (`3` active vs `5` total), role/search filtering, zero leaked password/reset tokens, duplicate email `409`, Admin self-deactivation/self-demotion protection, Admin `PATCH /api/team-members/:id/activate` reactivation & round-trip deactivation, and Team Lead/Developer `403` enforcement verified.
 
 ### B. Day 2 Security & Role Audit Regression (`scratch/audit-day2.mjs`)
 - **Command:** `node "...\scratch\audit-day2.mjs"`

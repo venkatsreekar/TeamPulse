@@ -26,6 +26,14 @@ export default {
     },
     {
       method: 'PATCH',
+      path: '/team-members/:id/activate',
+      handler: 'team-member.activate',
+      config: {
+        policies: ['global::is-admin'],
+      },
+    },
+    {
+      method: 'PATCH',
       path: '/team-members/:id/deactivate',
       handler: 'team-member.deactivate',
       config: {

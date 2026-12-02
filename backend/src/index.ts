@@ -44,6 +44,7 @@ const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
     'api::team-member.team-member.find',
     'api::team-member.team-member.findOne',
     'api::team-member.team-member.create',
+    'api::team-member.team-member.activate',
     'api::team-member.team-member.deactivate',
     'api::team-member.team-member.updateRole',
     'api::dashboard.dashboard.summary',

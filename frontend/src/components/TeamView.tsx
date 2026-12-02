@@ -62,9 +62,12 @@ export default function TeamView({ user }: TeamViewProps) {
   const [createError, setCreateError] = useState<string | null>(null);
   const [createSubmitting, setCreateSubmitting] = useState(false);
 
-  // Deactivate confirmation modal (Admin only)
-  const [deactivatingMember, setDeactivatingMember] = useState<SanitizedUser | null>(null);
-  const [deactivateSubmitting, setDeactivateSubmitting] = useState(false);
+  // Activate / Deactivate confirmation modal (Admin only)
+  const [statusChangeTarget, setStatusChangeTarget] = useState<{
+    member: SanitizedUser;
+    action: 'activate' | 'deactivate';
+  } | null>(null);
+  const [statusChangeSubmitting, setStatusChangeSubmitting] = useState(false);
 
   const buildQuery = useCallback(() => {
     const params = new URLSearchParams();
@@ -245,14 +248,16 @@ export default function TeamView({ user }: TeamViewProps) {
     }
   }
 
-  async function handleDeactivateConfirm() {
-    if (!isAdmin || !deactivatingMember) return;
-    setDeactivateSubmitting(true);
+  async function handleStatusChangeConfirm() {
+    if (!isAdmin || !statusChangeTarget) return;
+    const { member, action } = statusChangeTarget;
+    const isActivating = action === 'activate';
+    setStatusChangeSubmitting(true);
     setError(null);
     setFeedback(null);
 
     try {
-      const res = await fetch(`/api/team-members/${deactivatingMember.id}/deactivate`, {
+      const res = await fetch(`/api/team-members/${member.id}/${action}`, {
         method: 'PATCH',
       });
 
@@ -264,20 +269,26 @@ export default function TeamView({ user }: TeamViewProps) {
 
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error || 'Failed to deactivate account.');
+        setError(
+          json.error || `Failed to ${isActivating ? 'reactivate' : 'deactivate'} account.`
+        );
         return;
       }
 
-      const targetName = getUserDisplayName(deactivatingMember);
-      setDeactivatingMember(null);
+      const targetName = getUserDisplayName(member);
+      setStatusChangeTarget(null);
       setFeedback(
-        `Deactivated ${targetName}. Historical records are preserved with an Inactive indicator.`
+        isActivating
+          ? `Reactivated ${targetName}. They can now sign in and receive new assignments.`
+          : `Deactivated ${targetName}. Historical records are preserved with an Inactive indicator.`
       );
       await loadMembers();
     } catch {
-      setError('Unable to reach server while deactivating account.');
+      setError(
+        `Unable to reach server while ${isActivating ? 'reactivating' : 'deactivating'} account.`
+      );
     } finally {
-      setDeactivateSubmitting(false);
+      setStatusChangeSubmitting(false);
     }
   }
 
@@ -513,14 +524,24 @@ export default function TeamView({ user }: TeamViewProps) {
                         </td>
                         {isAdmin && (
                           <td className="px-5 py-4 text-right whitespace-nowrap">
-                            {member.blocked ? (
-                              <span className="text-xs text-slate-400">Deactivated</span>
-                            ) : isSelf ? (
+                            {isSelf ? (
                               <span className="text-xs text-slate-400">Current Admin</span>
+                            ) : member.blocked ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setStatusChangeTarget({ member, action: 'activate' })
+                                }
+                                className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                              >
+                                Reactivate
+                              </button>
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => setDeactivatingMember(member)}
+                                onClick={() =>
+                                  setStatusChangeTarget({ member, action: 'deactivate' })
+                                }
                                 className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                               >
                                 Deactivate
@@ -583,14 +604,28 @@ export default function TeamView({ user }: TeamViewProps) {
                         <RoleBadge role={member.role?.name} />
                       )}
 
-                      {isAdmin && !member.blocked && !isSelf && (
-                        <button
-                          type="button"
-                          onClick={() => setDeactivatingMember(member)}
-                          className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
-                        >
-                          Deactivate
-                        </button>
+                      {isAdmin && !isSelf && (
+                        member.blocked ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStatusChangeTarget({ member, action: 'activate' })
+                            }
+                            className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                          >
+                            Reactivate
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStatusChangeTarget({ member, action: 'deactivate' })
+                            }
+                            className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                          >
+                            Deactivate
+                          </button>
+                        )
                       )}
                     </div>
                   </div>
@@ -800,40 +835,54 @@ export default function TeamView({ user }: TeamViewProps) {
         </div>
       )}
 
-      {/* Deactivate Confirmation Modal (Admin Only) */}
-      {isAdmin && deactivatingMember && (
+      {/* Activate / Deactivate Confirmation Modal (Admin Only) */}
+      {isAdmin && statusChangeTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-semibold text-slate-900">Deactivate Team Member?</h3>
+            <h3 className="text-lg font-semibold text-slate-900">
+              {statusChangeTarget.action === 'activate'
+                ? 'Reactivate Team Member?'
+                : 'Deactivate Team Member?'}
+            </h3>
             <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to deactivate{' '}
+              Are you sure you want to {statusChangeTarget.action}{' '}
               <strong className="font-semibold text-slate-900">
-                {getUserDisplayName(deactivatingMember)}
+                {getUserDisplayName(statusChangeTarget.member)}
               </strong>{' '}
-              ({deactivatingMember.email})?
+              ({statusChangeTarget.member.email})?
             </p>
             <p className="mt-2 text-xs text-slate-500">
-              This will block future login and exclude them from new assignment dropdowns while
-              preserving all historical tasks, updates, blockers, and knowledge articles with an
-              Inactive indicator.
+              {statusChangeTarget.action === 'activate'
+                ? 'This will restore workspace login access and make them available again in active assignment dropdowns.'
+                : 'This will block future login and exclude them from new assignment dropdowns while preserving all historical tasks, updates, blockers, and knowledge articles with an Inactive indicator.'}
             </p>
 
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setDeactivatingMember(null)}
-                disabled={deactivateSubmitting}
+                onClick={() => setStatusChangeTarget(null)}
+                disabled={statusChangeSubmitting}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={handleDeactivateConfirm}
-                disabled={deactivateSubmitting}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:bg-rose-400"
+                onClick={handleStatusChangeConfirm}
+                disabled={statusChangeSubmitting}
+                className={
+                  statusChangeTarget.action === 'activate'
+                    ? 'rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-emerald-400'
+                    : 'rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:bg-rose-400'
+                }
               >
-                {deactivateSubmitting ? 'Deactivating...' : 'Confirm Deactivation'}
+                {statusChangeSubmitting
+                  ? statusChangeTarget.action === 'activate'
+                    ? 'Reactivating...'
+                    : 'Deactivating...'
+                  : statusChangeTarget.action === 'activate'
+                    ? 'Confirm Reactivation'
+                    : 'Confirm Deactivation'}
               </button>
             </div>
           </div>

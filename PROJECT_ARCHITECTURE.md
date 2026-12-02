@@ -50,7 +50,7 @@ PostgreSQL 16 (`teampulse`)
 | Knowledge Article Create / Convert Blocker | Allowed (resolved blockers) | Allowed (resolved blockers) | Own/assigned resolved blockers only |
 | Knowledge Article Edit (`PUT`) | Allowed | Allowed | Own authored articles only |
 | Team Directory Read (`GET /api/team-members`) | Allowed | Allowed | Allowed |
-| Team Member Create / Role Change / Deactivate | Allowed (no self-demotion/deactivation) | Denied (`403`) | Denied (`403`) |
+| Team Member Create / Role Change / Deactivate / Reactivate | Allowed (no self-demotion/deactivation) | Denied (`403`) | Denied (`403`) |
 
 ## 4. Data Model & PostgreSQL Constraints
 

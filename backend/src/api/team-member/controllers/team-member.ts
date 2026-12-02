@@ -13,6 +13,40 @@ const TEAM_PROFILE_UID = 'api::team-profile.team-profile';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Toggles a team member's `blocked` status and invalidates active refresh tokens on deactivation.
+ */
+async function setMemberBlockedStatus(ctx: any, nextBlocked: boolean) {
+  const actor = requireActiveUser(ctx);
+
+  const target = await findUserByIdOrDocumentId(strapi, ctx.params.id);
+  if (!target || !ALL_APP_ROLE_NAMES.includes(target.role?.name as AppRoleName)) {
+    throw new NotFoundError('Team member not found');
+  }
+
+  if (nextBlocked && Number(target.id) === Number(actor.id)) {
+    throw new ValidationError('Admin cannot deactivate their own active account');
+  }
+
+  if (Boolean(target.blocked) !== nextBlocked) {
+    await strapi.plugin('users-permissions').service('user').edit(target.id, {
+      blocked: nextBlocked,
+    });
+
+    if (nextBlocked) {
+      const sessionManager = (strapi as any).sessionManager;
+      if (sessionManager && sessionManager.hasOrigin?.('users-permissions')) {
+        await sessionManager('users-permissions').invalidateRefreshToken(String(target.id));
+      }
+    }
+  }
+
+  const updated = await findUserByIdOrDocumentId(strapi, target.id);
+  ctx.body = {
+    data: sanitizeUser(updated),
+  };
+}
+
 export default {
   async find(ctx: any) {
     requireActiveUser(ctx);
@@ -189,33 +223,12 @@ export default {
     };
   },
 
+  async activate(ctx: any) {
+    await setMemberBlockedStatus(ctx, false);
+  },
+
   async deactivate(ctx: any) {
-    const actor = requireActiveUser(ctx);
-
-    const target = await findUserByIdOrDocumentId(strapi, ctx.params.id);
-    if (!target || !ALL_APP_ROLE_NAMES.includes(target.role?.name as AppRoleName)) {
-      throw new NotFoundError('Team member not found');
-    }
-
-    if (Number(target.id) === Number(actor.id)) {
-      throw new ValidationError('Admin cannot deactivate their own active account');
-    }
-
-    if (!target.blocked) {
-      await strapi.plugin('users-permissions').service('user').edit(target.id, {
-        blocked: true,
-      });
-
-      const sessionManager = (strapi as any).sessionManager;
-      if (sessionManager && sessionManager.hasOrigin?.('users-permissions')) {
-        await sessionManager('users-permissions').invalidateRefreshToken(String(target.id));
-      }
-    }
-
-    const updated = await findUserByIdOrDocumentId(strapi, target.id);
-    ctx.body = {
-      data: sanitizeUser(updated),
-    };
+    await setMemberBlockedStatus(ctx, true);
   },
 
   async updateRole(ctx: any) {
