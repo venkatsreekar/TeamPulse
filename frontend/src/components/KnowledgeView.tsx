@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { formatTimestamp, getUserDisplayName, getUserInitials } from '@/lib/format';
+import { formatTimestamp, getUserDisplayName, getUserInitials, isSafeHttpUrl } from '@/lib/format';
 import type {
   BlockerItem,
   KnowledgeArticleItem,
@@ -49,16 +49,6 @@ const EMPTY_FORM: ArticleFormState = {
   sourceUrl: '',
   sourceBlocker: '',
 };
-
-function isSafeHttpUrl(url?: string | null): boolean {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 export default function KnowledgeView({
   user,

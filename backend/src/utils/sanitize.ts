@@ -107,7 +107,13 @@ export function canViewBlocker(currentUser: AuthUserLike, blocker: any): boolean
   return Number(reportedById) === Number(currentUser.id) || Number(assignedToId) === Number(currentUser.id);
 }
 
-export function sanitizeBlocker(blocker: any, extra?: { hasKnowledgeArticle?: boolean }) {
+export function sanitizeBlocker(
+  blocker: any,
+  extra?: {
+    hasKnowledgeArticle?: boolean;
+    knowledgeArticleDocumentId?: string | null;
+  }
+) {
   if (!blocker || typeof blocker !== 'object') {
     return null;
   }
@@ -131,6 +137,9 @@ export function sanitizeBlocker(blocker: any, extra?: { hasKnowledgeArticle?: bo
     return {
       ...base,
       hasKnowledgeArticle: extra.hasKnowledgeArticle,
+      knowledgeArticleDocumentId: extra.hasKnowledgeArticle
+        ? (extra.knowledgeArticleDocumentId ?? null)
+        : null,
     };
   }
 

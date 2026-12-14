@@ -65,6 +65,7 @@ export interface BlockerItem {
   resolutionNotes: string | null;
   resolvedAt: string | null;
   hasKnowledgeArticle?: boolean;
+  knowledgeArticleDocumentId?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }

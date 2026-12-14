@@ -24,23 +24,34 @@ const BLOCKER_POPULATE = {
   assignedTo: { populate: USER_SAFE_POPULATE },
 };
 
-async function getConvertedBlockerDocumentIds(documentIds: string[]): Promise<Set<string>> {
+/**
+ * Maps each sourceBlockerKey (blocker documentId) to its linked Knowledge Article documentId.
+ */
+async function getConvertedBlockerMap(documentIds: string[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
   if (documentIds.length === 0) {
-    return new Set<string>();
+    return map;
   }
 
   const articles = await strapi.db.query(KNOWLEDGE_UID).findMany({
     where: {
       sourceBlockerKey: { $in: documentIds },
     },
-    select: ['sourceBlockerKey'],
+    select: ['documentId', 'sourceBlockerKey'],
   });
 
-  return new Set(
-    articles
-      .map((a: any) => a.sourceBlockerKey)
-      .filter((key: unknown): key is string => typeof key === 'string' && key.length > 0)
-  );
+  for (const article of articles as Array<{ documentId?: unknown; sourceBlockerKey?: unknown }>) {
+    if (
+      typeof article.sourceBlockerKey === 'string' &&
+      article.sourceBlockerKey.length > 0 &&
+      typeof article.documentId === 'string' &&
+      article.documentId.length > 0
+    ) {
+      map.set(article.sourceBlockerKey, article.documentId);
+    }
+  }
+
+  return map;
 }
 
 export default {
@@ -108,16 +119,18 @@ export default {
       strapi.documents(BLOCKER_UID).count({ filters }),
     ]);
 
-    const convertedIds = await getConvertedBlockerDocumentIds(
+    const convertedMap = await getConvertedBlockerMap(
       blockers.map((b: any) => b.documentId)
     );
 
     ctx.body = {
-      data: blockers.map((blocker: any) =>
-        sanitizeBlocker(blocker, {
-          hasKnowledgeArticle: convertedIds.has(blocker.documentId),
-        })
-      ),
+      data: blockers.map((blocker: any) => {
+        const linkedDocId = convertedMap.get(blocker.documentId) ?? null;
+        return sanitizeBlocker(blocker, {
+          hasKnowledgeArticle: linkedDocId !== null,
+          knowledgeArticleDocumentId: linkedDocId,
+        });
+      }),
       meta: {
         pagination: {
           page,
@@ -146,11 +159,13 @@ export default {
       throw new ForbiddenError('You do not have permission to view this blocker');
     }
 
-    const convertedIds = await getConvertedBlockerDocumentIds([blocker.documentId]);
+    const convertedMap = await getConvertedBlockerMap([blocker.documentId]);
+    const linkedDocId = convertedMap.get(blocker.documentId) ?? null;
 
     ctx.body = {
       data: sanitizeBlocker(blocker, {
-        hasKnowledgeArticle: convertedIds.has(blocker.documentId),
+        hasKnowledgeArticle: linkedDocId !== null,
+        knowledgeArticleDocumentId: linkedDocId,
       }),
     };
   },
@@ -196,7 +211,10 @@ export default {
 
     ctx.status = 201;
     ctx.body = {
-      data: sanitizeBlocker(created, { hasKnowledgeArticle: false }),
+      data: sanitizeBlocker(created, {
+        hasKnowledgeArticle: false,
+        knowledgeArticleDocumentId: null,
+      }),
     };
   },
 
@@ -309,11 +327,13 @@ export default {
       throw new NotFoundError('Blocker not found');
     }
 
-    const convertedIds = await getConvertedBlockerDocumentIds([updated.documentId]);
+    const convertedMap = await getConvertedBlockerMap([updated.documentId]);
+    const linkedDocId = convertedMap.get(updated.documentId) ?? null;
 
     ctx.body = {
       data: sanitizeBlocker(updated, {
-        hasKnowledgeArticle: convertedIds.has(updated.documentId),
+        hasKnowledgeArticle: linkedDocId !== null,
+        knowledgeArticleDocumentId: linkedDocId,
       }),
     };
   },

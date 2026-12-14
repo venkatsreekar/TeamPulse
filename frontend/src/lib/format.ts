@@ -62,3 +62,16 @@ export function formatTimestamp(iso?: string | null): string {
     minute: '2-digit',
   }).format(date);
 }
+
+/**
+ * Validates that a user-provided external URL uses only safe HTTP or HTTPS protocols.
+ */
+export function isSafeHttpUrl(url?: string | null): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}

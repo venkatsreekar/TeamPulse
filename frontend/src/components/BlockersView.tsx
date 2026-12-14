@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { formatTimestamp, getUserDisplayName, getUserInitials } from '@/lib/format';
+import { formatTimestamp, getUserDisplayName, getUserInitials, isSafeHttpUrl } from '@/lib/format';
 import type {
   BlockerItem,
   BlockerSeverity,
@@ -365,6 +365,9 @@ export default function BlockersView({ user }: BlockersViewProps) {
       }
 
       const updated = json.data as BlockerItem;
+      setBlockers((prev) =>
+        prev.map((item) => (item.documentId === updated.documentId ? updated : item))
+      );
       setEditingBlocker(null);
       if (selectedBlocker?.documentId === updated.documentId) {
         setSelectedBlocker(updated);
@@ -412,6 +415,10 @@ export default function BlockersView({ user }: BlockersViewProps) {
       setConvertError('Article content is required.');
       return;
     }
+    if (sourceUrl && !isSafeHttpUrl(sourceUrl)) {
+      setConvertError('Source URL must be a valid http:// or https:// URL.');
+      return;
+    }
 
     setConvertSubmitting(true);
     try {
@@ -455,6 +462,18 @@ export default function BlockersView({ user }: BlockersViewProps) {
           [convertingBlocker.documentId]: createdArticleDocId,
         }));
       }
+      setBlockers((prev) =>
+        prev.map((item) =>
+          item.documentId === convertingBlocker.documentId
+            ? {
+                ...item,
+                hasKnowledgeArticle: true,
+                knowledgeArticleDocumentId:
+                  createdArticleDocId ?? item.knowledgeArticleDocumentId ?? null,
+              }
+            : item
+        )
+      );
 
       setConvertingBlocker(null);
       setSelectedBlocker(null);
@@ -481,6 +500,14 @@ export default function BlockersView({ user }: BlockersViewProps) {
       Number(blocker.reportedBy?.id) === Number(user.id) ||
       Number(blocker.assignedTo?.id) === Number(user.id)
     );
+  }
+
+  function getLinkedArticleHref(blocker: BlockerItem): string {
+    const articleDocId =
+      blocker.knowledgeArticleDocumentId || createdArticleLinks[blocker.documentId];
+    return articleDocId
+      ? `/knowledge?article=${encodeURIComponent(articleDocId)}`
+      : `/knowledge?q=${encodeURIComponent(blocker.title)}`;
   }
 
   const hasFilters = Boolean(
@@ -704,7 +731,6 @@ export default function BlockersView({ user }: BlockersViewProps) {
                   {blockers.map((blocker) => {
                     const canEditThis = canManageBlockers || canDeveloperEditBlocker(blocker);
                     const canConvert = canConvertBlocker(blocker);
-                    const createdArtId = createdArticleLinks[blocker.documentId];
 
                     return (
                       <tr key={blocker.documentId} className="hover:bg-slate-50/60">
@@ -750,11 +776,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
                         <td className="px-4 py-4">
                           {blocker.hasKnowledgeArticle ? (
                             <Link
-                              href={
-                                createdArtId
-                                  ? `/knowledge?article=${encodeURIComponent(createdArtId)}`
-                                  : `/knowledge?q=${encodeURIComponent(blocker.title)}`
-                              }
+                              href={getLinkedArticleHref(blocker)}
                               className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
                             >
                               Article Linked →
@@ -803,7 +825,6 @@ export default function BlockersView({ user }: BlockersViewProps) {
               {blockers.map((blocker) => {
                 const canEditThis = canManageBlockers || canDeveloperEditBlocker(blocker);
                 const canConvert = canConvertBlocker(blocker);
-                const createdArtId = createdArticleLinks[blocker.documentId];
 
                 return (
                   <div key={blocker.documentId} className="space-y-3 p-4">
@@ -832,11 +853,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
                       <div>
                         {blocker.hasKnowledgeArticle ? (
                           <Link
-                            href={
-                              createdArtId
-                                ? `/knowledge?article=${encodeURIComponent(createdArtId)}`
-                                : `/knowledge?q=${encodeURIComponent(blocker.title)}`
-                            }
+                            href={getLinkedArticleHref(blocker)}
                             className="text-xs font-semibold text-emerald-700 hover:underline"
                           >
                             Article Linked →

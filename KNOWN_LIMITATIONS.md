@@ -12,5 +12,5 @@
 4. **Day 1 Postman Collection Assumes an Empty Initial Database**
    - `backend/postman/TeamPulse-Day1.postman_collection.json` creates `lead@teampulse.local`, `dev1@teampulse.local`, and `dev2@teampulse.local` from scratch (`201`). Running it against a pre-seeded PostgreSQL database fails on `409 Conflict`.
 
-5. **Interactive Browser Visual Testing Across Viewports (Day 4 Environment Constraint)**
-   - During Day 4 QA, Chrome remote debugging (`DevToolsActivePort`) was unavailable and `playwright` was not installed in the workspace. End-to-end HTTP/SSR rendering, BFF cookie behavior, API/RBAC contracts, and responsive CSS classes (`AppShell.tsx` `min-w-0` and modal `max-h-[90vh] overflow-y-auto`) were verified via source inspection, production builds, and live HTTP test suites; interactive pixel/screenshot verification across all target viewports (`1440x900` down to `360x800`) remains pending a browser-attached environment.
+5. **Headless Chromium Browser Verification Mode**
+   - Automated UI, console, network, and 42 route×viewport overflow checks (`1440x900`, `1366x768`, `1024x768`, `768x1024`, `390x844`, `360x800`) were verified via Chrome DevTools Protocol using an isolated headless Chromium `--user-data-dir` profile rather than the host user's live Chrome session.
