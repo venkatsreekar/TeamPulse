@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   formatCalendarDate,
@@ -9,7 +10,12 @@ import {
   getUserDisplayName,
   getUserInitials,
 } from '@/lib/format';
-import type { DailyUpdateSummary, PaginationMeta, SanitizedUser } from '@/types/teampulse';
+import type {
+  BlockerSeverity,
+  DailyUpdateSummary,
+  PaginationMeta,
+  SanitizedUser,
+} from '@/types/teampulse';
 import { InactiveBadge } from './Badges';
 import { CloseIcon, PlusIcon, RefreshIcon } from './Icons';
 
@@ -23,6 +29,31 @@ interface DailyUpdateFormState {
   today: string;
   hasBlockers: boolean;
   blockerDetails: string;
+  createBlockerAlso: boolean;
+  blockerTitle: string;
+  blockerSeverity: BlockerSeverity;
+}
+
+const BLOCKER_SEVERITIES: BlockerSeverity[] = ['Low', 'Medium', 'High'];
+
+/**
+ * Builds a valid 2-200 char Blocker title from an optional user title or standup blocker details.
+ */
+function buildStandupBlockerTitle(rawTitle: string, details: string, date: string): string {
+  const custom = rawTitle.trim();
+  if (custom.length >= 2) {
+    return custom.slice(0, 200);
+  }
+  const firstLine =
+    details
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.length > 0) ?? '';
+  if (firstLine.length >= 2) {
+    const clean = firstLine.length > 90 ? `${firstLine.slice(0, 87)}...` : firstLine;
+    return clean;
+  }
+  return `Standup Blocker (${date})`;
 }
 
 export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
@@ -48,7 +79,12 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
   // UI state
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    showBlockersLink?: boolean;
+  } | null>(null);
+  const [promotingDocId, setPromotingDocId] = useState<string | null>(null);
+  const [promotedDocIds, setPromotedDocIds] = useState<Record<string, boolean>>({});
 
   // Create / Edit modal state (Developer only)
   const [formMode, setFormMode] = useState<'create' | 'edit' | null>(null);
@@ -59,6 +95,9 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
     today: '',
     hasBlockers: false,
     blockerDetails: '',
+    createBlockerAlso: true,
+    blockerTitle: '',
+    blockerSeverity: 'Medium',
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicateConflictUpdate, setDuplicateConflictUpdate] =
@@ -171,6 +210,9 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
       today: '',
       hasBlockers: false,
       blockerDetails: '',
+      createBlockerAlso: true,
+      blockerTitle: '',
+      blockerSeverity: 'Medium',
     });
   }
 
@@ -185,6 +227,9 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
       today: item.today,
       hasBlockers: Boolean(item.hasBlockers),
       blockerDetails: item.blockerDetails ?? '',
+      createBlockerAlso: !item.hasBlockers,
+      blockerTitle: '',
+      blockerSeverity: 'Medium',
     });
   }
 
@@ -193,6 +238,62 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
     setEditingUpdate(null);
     setDuplicateConflictUpdate(null);
     setFormError(null);
+  }
+
+  async function raiseFormalBlocker(params: {
+    title: string;
+    description: string;
+    severity: BlockerSeverity;
+  }): Promise<{ ok: boolean; unauthorized?: boolean; error?: string }> {
+    try {
+      const res = await fetch('/api/blockers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: params }),
+      });
+      if (res.status === 401) {
+        return { ok: false, unauthorized: true };
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: json.error || 'Failed to raise blocker on Blockers board.' };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Unable to reach server while raising formal blocker.' };
+    }
+  }
+
+  async function handlePromoteUpdateBlocker(item: DailyUpdateSummary) {
+    if (!isDeveloper || !item.hasBlockers || !item.blockerDetails?.trim()) return;
+    setPromotingDocId(item.documentId);
+    setError(null);
+    setFeedback(null);
+
+    const description = item.blockerDetails.trim();
+    const title = buildStandupBlockerTitle('', description, item.date);
+    const result = await raiseFormalBlocker({
+      title,
+      description,
+      severity: 'Medium',
+    });
+
+    setPromotingDocId(null);
+    if (result.unauthorized) {
+      router.replace('/login');
+      router.refresh();
+      return;
+    }
+    if (!result.ok) {
+      setError(result.error || 'Failed to raise blocker.');
+      return;
+    }
+
+    setPromotedDocIds((prev) => ({ ...prev, [item.documentId]: true }));
+    setFeedback({
+      message: `Raised "${title}" on the Blockers board (visible to you, Team Lead, and Admin).`,
+      showBlockersLink: true,
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -275,12 +376,51 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
         return;
       }
 
+      let blockerWarning: string | null = null;
+      let raisedBlockerTitle: string | null = null;
+
+      if (form.hasBlockers && form.createBlockerAlso) {
+        const blockerTitle = buildStandupBlockerTitle(
+          form.blockerTitle,
+          blockerDetails,
+          form.date
+        );
+        const blockerRes = await raiseFormalBlocker({
+          title: blockerTitle,
+          description: blockerDetails,
+          severity: form.blockerSeverity,
+        });
+        if (blockerRes.unauthorized) {
+          router.replace('/login');
+          router.refresh();
+          return;
+        }
+        if (blockerRes.ok) {
+          raisedBlockerTitle = blockerTitle;
+          if (json?.data?.documentId) {
+            setPromotedDocIds((prev) => ({ ...prev, [json.data.documentId]: true }));
+          }
+        } else {
+          blockerWarning = blockerRes.error || 'Daily update saved, but blocker creation failed.';
+        }
+      }
+
       closeModal();
-      setFeedback(
+      const baseMsg =
         formMode === 'create'
           ? `Daily update submitted for ${formatCalendarDate(form.date)}.`
-          : `Daily update updated for ${formatCalendarDate(form.date)}.`
-      );
+          : `Daily update updated for ${formatCalendarDate(form.date)}.`;
+      if (raisedBlockerTitle) {
+        setFeedback({
+          message: `${baseMsg} Formal blocker "${raisedBlockerTitle}" raised on Blockers board.`,
+          showBlockersLink: true,
+        });
+      } else {
+        setFeedback({ message: baseMsg });
+        if (blockerWarning) {
+          setError(blockerWarning);
+        }
+      }
       await loadUpdates();
     } catch {
       setFormError('Unable to reach server while saving daily update.');
@@ -330,8 +470,18 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
       </div>
 
       {feedback && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <span>{feedback}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>{feedback.message}</span>
+            {feedback.showBlockersLink && (
+              <Link
+                href="/blockers"
+                className="font-semibold text-emerald-900 underline hover:text-emerald-700"
+              >
+                View in Blockers →
+              </Link>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => setFeedback(null)}
@@ -480,6 +630,24 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                         On Track
                       </span>
+                    )}
+
+                    {canEdit && update.hasBlockers && update.blockerDetails && (
+                      <button
+                        type="button"
+                        disabled={
+                          promotingDocId === update.documentId ||
+                          Boolean(promotedDocIds[update.documentId])
+                        }
+                        onClick={() => handlePromoteUpdateBlocker(update)}
+                        className="rounded-lg bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                      >
+                        {promotedDocIds[update.documentId]
+                          ? 'Raised in Blockers'
+                          : promotingDocId === update.documentId
+                            ? 'Raising...'
+                            : 'Raise in Blockers'}
+                      </button>
                     )}
 
                     {canEdit && (
@@ -663,24 +831,88 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                 </label>
 
                 {form.hasBlockers && (
-                  <div className="mt-3">
-                    <label
-                      htmlFor="du-blocker-details"
-                      className="mb-1 block text-xs font-semibold text-slate-700"
-                    >
-                      Blocker Details *
-                    </label>
-                    <textarea
-                      id="du-blocker-details"
-                      rows={2}
-                      required
-                      value={form.blockerDetails}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, blockerDetails: e.target.value }))
-                      }
-                      placeholder="Summary for standup (also report formal technical blockers on the Blockers screen)..."
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                    />
+                  <div className="mt-3 space-y-3">
+                    <div>
+                      <label
+                        htmlFor="du-blocker-details"
+                        className="mb-1 block text-xs font-semibold text-slate-700"
+                      >
+                        Blocker Details *
+                      </label>
+                      <textarea
+                        id="du-blocker-details"
+                        rows={2}
+                        required
+                        value={form.blockerDetails}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, blockerDetails: e.target.value }))
+                        }
+                        placeholder="Describe what is blocking your progress..."
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200/80 bg-white p-3">
+                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.createBlockerAlso}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, createBlockerAlso: e.target.checked }))
+                          }
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span>Also raise on the Blockers board (visible to Team Lead &amp; Admin)</span>
+                      </label>
+
+                      {form.createBlockerAlso && (
+                        <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                          <div className="sm:col-span-2">
+                            <label
+                              htmlFor="du-blocker-title"
+                              className="mb-1 block text-[11px] font-medium text-slate-600"
+                            >
+                              Blocker Title (optional)
+                            </label>
+                            <input
+                              id="du-blocker-title"
+                              type="text"
+                              value={form.blockerTitle}
+                              onChange={(e) =>
+                                setForm((f) => ({ ...f, blockerTitle: e.target.value }))
+                              }
+                              placeholder="Defaults to blocker summary..."
+                              className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="du-blocker-severity"
+                              className="mb-1 block text-[11px] font-medium text-slate-600"
+                            >
+                              Severity
+                            </label>
+                            <select
+                              id="du-blocker-severity"
+                              value={form.blockerSeverity}
+                              onChange={(e) =>
+                                setForm((f) => ({
+                                  ...f,
+                                  blockerSeverity: e.target.value as BlockerSeverity,
+                                }))
+                              }
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+                            >
+                              {BLOCKER_SEVERITIES.map((sev) => (
+                                <option key={sev} value={sev}>
+                                  {sev}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

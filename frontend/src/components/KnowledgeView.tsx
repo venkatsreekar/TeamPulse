@@ -66,8 +66,8 @@ export default function KnowledgeView({
   initialQuery = '',
 }: KnowledgeViewProps) {
   const router = useRouter();
-  const isAdminOrLead =
-    user.role?.name === 'Admin' || user.role?.name === 'Team Lead';
+  const isAdmin = user.role?.name === 'Admin';
+  const isTeamLead = user.role?.name === 'Team Lead';
 
   const [articles, setArticles] = useState<KnowledgeArticleItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>({
@@ -351,7 +351,8 @@ export default function KnowledgeView({
   }
 
   function canEditArticle(article: KnowledgeArticleItem): boolean {
-    return isAdminOrLead || Number(article.author?.id) === Number(user.id);
+    if (isAdmin) return false;
+    return isTeamLead || Number(article.author?.id) === Number(user.id);
   }
 
   const hasFilters = Boolean(appliedSearch || categoryFilter);

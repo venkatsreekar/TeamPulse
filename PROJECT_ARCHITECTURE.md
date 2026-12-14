@@ -48,7 +48,7 @@ PostgreSQL 16 (`teampulse`)
 | Blockers Assign / Edit (`PUT /api/blockers/:documentId`) | All fields + active assignee | All fields + active assignee | Assigned only (`status`, `resolutionNotes`) |
 | Knowledge Library Read / Search | All articles (with permitted links) | All articles | All articles (`sourceBlocker` redacted if unpermitted) |
 | Knowledge Article Create / Convert Blocker | Allowed (resolved blockers) | Allowed (resolved blockers) | Own/assigned resolved blockers only |
-| Knowledge Article Edit (`PUT`) | Allowed | Allowed | Own authored articles only |
+| Knowledge Article Edit (`PUT`) | Denied (`403`) | Allowed | Own authored articles only |
 | Team Directory Read (`GET /api/team-members`) | Allowed | Allowed | Allowed |
 | Team Member Create / Role Change / Deactivate / Reactivate | Allowed (no self-demotion/deactivation) | Denied (`403`) | Denied (`403`) |
 

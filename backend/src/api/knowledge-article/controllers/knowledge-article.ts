@@ -1,6 +1,6 @@
 import { errors } from '@strapi/utils';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
-import { isAdminOrLead, requireActiveUser } from '../../../utils/roles';
+import { isAdmin, isTeamLead, requireActiveUser } from '../../../utils/roles';
 import { canViewBlocker, sanitizeKnowledgeArticle } from '../../../utils/sanitize';
 import { USER_SAFE_POPULATE } from '../../../utils/users';
 import {
@@ -205,9 +205,13 @@ export default {
       throw new NotFoundError('Knowledge article not found');
     }
 
+    if (isAdmin(currentUser)) {
+      throw new ForbiddenError('Admins cannot edit knowledge articles');
+    }
+
     const isOwner = Number(existing.author?.id) === Number(currentUser.id);
-    if (!isAdminOrLead(currentUser) && !isOwner) {
-      throw new ForbiddenError('Only the article author, Admin, or Team Lead can edit this article');
+    if (!isTeamLead(currentUser) && !isOwner) {
+      throw new ForbiddenError('Only the article author or Team Lead can edit this article');
     }
 
     const body = unwrapBodyData(ctx);

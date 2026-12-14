@@ -40,7 +40,6 @@ const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
     'api::knowledge-article.knowledge-article.find',
     'api::knowledge-article.knowledge-article.findOne',
     'api::knowledge-article.knowledge-article.create',
-    'api::knowledge-article.knowledge-article.update',
     'api::team-member.team-member.find',
     'api::team-member.team-member.findOne',
     'api::team-member.team-member.create',

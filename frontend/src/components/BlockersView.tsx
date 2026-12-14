@@ -264,7 +264,19 @@ export default function BlockersView({ user }: BlockersViewProps) {
 
       setReportOpen(false);
       setFeedback({ message: 'Blocker reported successfully.' });
-      await loadBlockers();
+      const filtersActive = Boolean(
+        page !== 1 || appliedSearch || statusFilter || severityFilter || assignedToFilter
+      );
+      if (filtersActive) {
+        setPage(1);
+        setSearchInput('');
+        setAppliedSearch('');
+        setStatusFilter('');
+        setSeverityFilter('');
+        setAssignedToFilter('');
+      } else {
+        await loadBlockers();
+      }
     } catch {
       setReportError('Unable to reach server while reporting blocker.');
     } finally {
