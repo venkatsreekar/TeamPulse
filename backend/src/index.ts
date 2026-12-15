@@ -24,9 +24,14 @@ const ROLE_DEFINITIONS = [
 ] as const;
 
 const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
-  public: ['plugin::users-permissions.auth.callback'],
+  public: [
+    'plugin::users-permissions.auth.callback',
+    'plugin::users-permissions.auth.refresh',
+    'plugin::users-permissions.auth.logout',
+  ],
   admin: [
     'plugin::users-permissions.auth.callback',
+    'plugin::users-permissions.auth.logout',
     'plugin::users-permissions.user.me',
     'api::task.task.find',
     'api::task.task.findOne',
@@ -50,6 +55,7 @@ const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
   ],
   team_lead: [
     'plugin::users-permissions.auth.callback',
+    'plugin::users-permissions.auth.logout',
     'plugin::users-permissions.user.me',
     'api::task.task.find',
     'api::task.task.findOne',
@@ -70,6 +76,7 @@ const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
   ],
   developer: [
     'plugin::users-permissions.auth.callback',
+    'plugin::users-permissions.auth.logout',
     'plugin::users-permissions.user.me',
     'api::task.task.find',
     'api::task.task.findOne',

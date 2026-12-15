@@ -12,6 +12,7 @@ export async function getServerSessionUser(): Promise<SanitizedUser | null> {
 
   const res = await strapiServerFetch<SanitizedUser>('/users/me', {
     jwt: token,
+    skipRefresh: true,
   });
 
   if (!res.ok || !res.data || res.data.blocked || !res.data.role?.name) {

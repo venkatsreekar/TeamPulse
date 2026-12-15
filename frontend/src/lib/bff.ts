@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { SanitizedUser } from '@/types/teampulse';
 import {
   getSessionCookieOptions,
+  REFRESH_COOKIE_MAX_AGE_SECONDS,
+  REFRESH_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   strapiServerFetch,
   type StrapiFetchResult,
@@ -9,6 +11,7 @@ import {
 
 interface StrapiLoginResponse {
   jwt: string;
+  refreshToken?: string;
   user: SanitizedUser;
 }
 
@@ -49,10 +52,30 @@ export function verifyCsrfOrigin(request: NextRequest): NextResponse | null {
   return null;
 }
 
+export function applySessionCookies(
+  response: NextResponse,
+  jwt: string,
+  refreshToken?: string
+) {
+  response.cookies.set(SESSION_COOKIE_NAME, jwt, getSessionCookieOptions());
+  if (refreshToken) {
+    response.cookies.set(
+      REFRESH_COOKIE_NAME,
+      refreshToken,
+      getSessionCookieOptions(REFRESH_COOKIE_MAX_AGE_SECONDS)
+    );
+  }
+}
+
+export function clearSessionCookies(response: NextResponse) {
+  response.cookies.set(SESSION_COOKIE_NAME, '', getSessionCookieOptions(0));
+  response.cookies.set(REFRESH_COOKIE_NAME, '', getSessionCookieOptions(0));
+}
+
 export function buildErrorResponse(message: string, status: number, clearSession = false) {
   const response = NextResponse.json({ error: message }, { status });
   if (clearSession) {
-    response.cookies.set(SESSION_COOKIE_NAME, '', getSessionCookieOptions(0));
+    clearSessionCookies(response);
   }
   return response;
 }
@@ -71,7 +94,15 @@ export function forwardStrapiResponse<T>(
       shouldClear
     );
   }
-  return NextResponse.json(result.data, { status: result.status });
+  const response = NextResponse.json(result.data, { status: result.status });
+  if (result.refreshedTokens?.jwt) {
+    applySessionCookies(
+      response,
+      result.refreshedTokens.jwt,
+      result.refreshedTokens.refreshToken
+    );
+  }
+  return response;
 }
 
 export async function proxyAuthenticatedGet(
@@ -85,7 +116,7 @@ export async function proxyAuthenticatedGet(
 }
 
 /**
- * Authenticates credentials against Strapi and sets the HttpOnly session cookie on success.
+ * Authenticates credentials against Strapi and sets the HttpOnly session cookies on success.
  */
 export async function performStrapiLogin(identifier: string, password: string) {
   const result = await strapiServerFetch<StrapiLoginResponse>('/auth/local', {
@@ -111,6 +142,10 @@ export async function performStrapiLogin(identifier: string, password: string) {
   }
 
   const response = NextResponse.json({ user: result.data.user }, { status: 200 });
-  response.cookies.set(SESSION_COOKIE_NAME, result.data.jwt, getSessionCookieOptions());
+  applySessionCookies(
+    response,
+    result.data.jwt,
+    result.issuedRefreshToken ?? result.data.refreshToken
+  );
   return response;
 }
