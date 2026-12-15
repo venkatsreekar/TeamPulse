@@ -15,6 +15,7 @@ const { ForbiddenError, NotFoundError, ValidationError } = errors;
 
 const BLOCKER_UID = 'api::blocker.blocker';
 const KNOWLEDGE_UID = 'api::knowledge-article.knowledge-article';
+const TASK_UID = 'api::task.task';
 
 const BLOCKER_SEVERITIES = ['Low', 'Medium', 'High'] as const;
 const BLOCKER_STATUSES = ['Open', 'In Progress', 'Resolved'] as const;
@@ -22,7 +23,52 @@ const BLOCKER_STATUSES = ['Open', 'In Progress', 'Resolved'] as const;
 const BLOCKER_POPULATE = {
   reportedBy: { populate: USER_SAFE_POPULATE },
   assignedTo: { populate: USER_SAFE_POPULATE },
+  relatedTask: {
+    fields: ['documentId', 'title', 'status', 'priority'] as (
+      | 'documentId'
+      | 'title'
+      | 'status'
+      | 'priority'
+    )[],
+  },
 };
+
+/**
+ * Validates and resolves an optional relatedTask reference to its internal Task ID.
+ * Developers may only link blockers to tasks assigned to them.
+ */
+async function resolveRelatedTaskId(currentUser: any, rawValue: unknown): Promise<number | null> {
+  if (rawValue === null || rawValue === '') {
+    return null;
+  }
+
+  const ref = String(rawValue).trim();
+  if (!ref) {
+    return null;
+  }
+
+  let task = (await strapi.documents(TASK_UID).findOne({
+    documentId: ref,
+    populate: { assignee: { fields: ['id'] } },
+  })) as any;
+
+  if (!task && /^\d+$/.test(ref)) {
+    task = await strapi.db.query(TASK_UID).findOne({
+      where: { id: Number(ref) },
+      populate: { assignee: { select: ['id'] } },
+    });
+  }
+
+  if (!task) {
+    throw new NotFoundError('Related task not found');
+  }
+
+  if (isDeveloper(currentUser) && Number(task.assignee?.id) !== Number(currentUser.id)) {
+    throw new ForbiddenError('You can only link blockers to tasks assigned to you');
+  }
+
+  return Number(task.id);
+}
 
 /**
  * Maps each sourceBlockerKey (blocker documentId) to its linked Knowledge Article documentId.
@@ -62,6 +108,8 @@ export default {
     const statusFilter = typeof ctx.query?.status === 'string' ? ctx.query.status.trim() : '';
     const severityFilter = typeof ctx.query?.severity === 'string' ? ctx.query.severity.trim() : '';
     const assignedToFilter = ctx.query?.assignedTo;
+    const relatedTaskFilter =
+      typeof ctx.query?.relatedTask === 'string' ? ctx.query.relatedTask.trim() : '';
     const search = typeof ctx.query?.q === 'string' ? ctx.query.q.trim() : '';
 
     const andClauses: Record<string, any>[] = [];
@@ -95,6 +143,10 @@ export default {
         return;
       }
       andClauses.push({ assignedTo: { id: targetUser.id } });
+    }
+
+    if (relatedTaskFilter) {
+      andClauses.push({ relatedTask: { documentId: relatedTaskFilter } });
     }
 
     if (search) {
@@ -184,8 +236,8 @@ export default {
 
     assertOnlyAllowedKeys(
       body,
-      ['title', 'description', 'severity'],
-      'Developers can only provide title, description, and severity when reporting a blocker'
+      ['title', 'description', 'severity', 'relatedTask'],
+      'Developers can only provide title, description, severity, and relatedTask when reporting a blocker'
     );
 
     const title = requireNonEmptyString(body.title, 'title', { minLength: 2, maxLength: 200 });
@@ -194,6 +246,10 @@ export default {
       body.severity !== undefined
         ? validateEnum(body.severity, BLOCKER_SEVERITIES, 'severity')
         : 'Medium';
+    const relatedTaskId =
+      body.relatedTask !== undefined
+        ? await resolveRelatedTaskId(currentUser, body.relatedTask)
+        : null;
 
     const created = await strapi.documents(BLOCKER_UID).create({
       data: {
@@ -203,6 +259,7 @@ export default {
         status: 'Open',
         reportedBy: currentUser.id,
         assignedTo: null,
+        relatedTask: relatedTaskId,
         resolutionNotes: null,
         resolvedAt: null,
       },
@@ -256,10 +313,13 @@ export default {
         updateData.resolutionNotes =
           optionalNullableString(body.resolutionNotes, 'resolutionNotes') ?? null;
       }
+      if (body.relatedTask !== undefined) {
+        updateData.relatedTask = await resolveRelatedTaskId(currentUser, body.relatedTask);
+      }
     } else if (isAdminOrLead(currentUser)) {
       assertOnlyAllowedKeys(
         body,
-        ['title', 'description', 'severity', 'status', 'assignedTo', 'resolutionNotes'],
+        ['title', 'description', 'severity', 'status', 'assignedTo', 'resolutionNotes', 'relatedTask'],
         'Invalid or immutable blocker fields'
       );
 
@@ -294,6 +354,9 @@ export default {
       if (body.resolutionNotes !== undefined) {
         updateData.resolutionNotes =
           optionalNullableString(body.resolutionNotes, 'resolutionNotes') ?? null;
+      }
+      if (body.relatedTask !== undefined) {
+        updateData.relatedTask = await resolveRelatedTaskId(currentUser, body.relatedTask);
       }
     } else {
       throw new ForbiddenError('Insufficient permissions');

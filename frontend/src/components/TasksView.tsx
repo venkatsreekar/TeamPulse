@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatCalendarDate, formatTimestamp, getUserDisplayName, getUserInitials } from '@/lib/format';
 import type {
@@ -10,7 +11,14 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '@/types/teampulse';
-import { InactiveBadge, TaskPriorityBadge, TaskStatusBadge } from './Badges';
+import {
+  BlockedTaskBadge,
+  BlockerSeverityBadge,
+  BlockerStatusBadge,
+  InactiveBadge,
+  TaskPriorityBadge,
+  TaskStatusBadge,
+} from './Badges';
 import { CloseIcon, PlusIcon, RefreshIcon, SearchIcon } from './Icons';
 
 interface TasksViewProps {
@@ -551,13 +559,16 @@ export default function TasksView({ user }: TasksViewProps) {
                     return (
                       <tr key={task.documentId} className="hover:bg-slate-50/60">
                         <td className="px-5 py-4 max-w-xs">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedTask(task)}
-                            className="text-left font-semibold text-slate-900 hover:text-blue-600"
-                          >
-                            {task.title}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTask(task)}
+                              className="text-left font-semibold text-slate-900 hover:text-blue-600"
+                            >
+                              {task.title}
+                            </button>
+                            <BlockedTaskBadge count={task.unresolvedBlockerCount ?? 0} />
+                          </div>
                           <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                             {task.description}
                           </p>
@@ -646,13 +657,16 @@ export default function TasksView({ user }: TasksViewProps) {
                 return (
                   <div key={task.documentId} className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTask(task)}
-                        className="text-left text-sm font-semibold text-slate-900 hover:text-blue-600"
-                      >
-                        {task.title}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTask(task)}
+                          className="text-left text-sm font-semibold text-slate-900 hover:text-blue-600"
+                        >
+                          {task.title}
+                        </button>
+                        <BlockedTaskBadge count={task.unresolvedBlockerCount ?? 0} />
+                      </div>
                       <TaskPriorityBadge priority={task.priority} />
                     </div>
                     <p className="line-clamp-2 text-xs text-slate-500">{task.description}</p>
@@ -746,6 +760,7 @@ export default function TasksView({ user }: TasksViewProps) {
                 <div className="flex flex-wrap items-center gap-2">
                   <TaskStatusBadge status={selectedTask.status} />
                   <TaskPriorityBadge priority={selectedTask.priority} />
+                  <BlockedTaskBadge count={selectedTask.unresolvedBlockerCount ?? 0} />
                 </div>
                 <h3 className="mt-2.5 text-lg font-semibold text-slate-900">
                   {selectedTask.title}
@@ -820,7 +835,45 @@ export default function TasksView({ user }: TasksViewProps) {
               </div>
             )}
 
-            <div className="mt-6 flex justify-end gap-2">
+            {(selectedTask.activeBlockers?.length ?? 0) > 0 && (
+              <div className="mt-4 rounded-xl border border-rose-200/80 bg-rose-50/60 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-rose-800">
+                    Active Linked Blockers ({selectedTask.activeBlockers?.length})
+                  </p>
+                  <Link
+                    href={`/blockers?relatedTask=${encodeURIComponent(selectedTask.documentId)}`}
+                    className="text-xs font-semibold text-rose-700 hover:underline"
+                  >
+                    View in Blockers →
+                  </Link>
+                </div>
+                <ul className="mt-2.5 space-y-2">
+                  {selectedTask.activeBlockers?.map((blk) => (
+                    <li
+                      key={blk.documentId}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200/60 bg-white px-3 py-2 text-xs"
+                    >
+                      <span className="font-medium text-slate-900">{blk.title}</span>
+                      <div className="flex items-center gap-1.5">
+                        <BlockerSeverityBadge severity={blk.severity} />
+                        <BlockerStatusBadge status={blk.status} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              {isDeveloper && (
+                <Link
+                  href={`/blockers?reportForTask=${encodeURIComponent(selectedTask.documentId)}`}
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  Report Blocker for This Task
+                </Link>
+              )}
               {canManageTasks && (
                 <button
                   type="button"

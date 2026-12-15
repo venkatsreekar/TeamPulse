@@ -507,6 +507,7 @@ export interface ApiBlockerBlocker extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
+    relatedTask: Schema.Attribute.Relation<'manyToOne', 'api::task.task'>;
     reportedBy: Schema.Attribute.Relation<
       'manyToOne',
       'plugin::users-permissions.user'
@@ -551,6 +552,10 @@ export interface ApiDailyUpdateDailyUpdate extends Struct.CollectionTypeSchema {
     hasBlockers: Schema.Attribute.Boolean &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<false>;
+    linkedBlocker: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::blocker.blocker'
+    >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',

@@ -54,10 +54,22 @@ export function sanitizeUser(user: any): SanitizedUser | null {
   };
 }
 
-export function sanitizeTask(task: any) {
+export interface TaskActiveBlockerSummary {
+  documentId: string;
+  title: string;
+  severity: string;
+  status: string;
+}
+
+export function sanitizeTask(
+  task: any,
+  extra?: { activeBlockers?: TaskActiveBlockerSummary[] }
+) {
   if (!task || typeof task !== 'object') {
     return null;
   }
+
+  const activeBlockers = Array.isArray(extra?.activeBlockers) ? extra.activeBlockers : [];
 
   return {
     id: task.id ?? null,
@@ -69,6 +81,8 @@ export function sanitizeTask(task: any) {
     dueDate: task.dueDate ?? null,
     assignee: sanitizeUser(task.assignee),
     createdBy: sanitizeUser(task.createdByUser),
+    unresolvedBlockerCount: activeBlockers.length,
+    activeBlockers,
     createdAt: task.createdAt ?? null,
     updatedAt: task.updatedAt ?? null,
   };
@@ -88,6 +102,14 @@ export function sanitizeDailyUpdate(update: any) {
     hasBlockers: Boolean(update.hasBlockers),
     blockerDetails: update.blockerDetails ?? null,
     user: sanitizeUser(update.user),
+    linkedBlocker: update.linkedBlocker
+      ? {
+          documentId: update.linkedBlocker.documentId,
+          title: update.linkedBlocker.title,
+          severity: update.linkedBlocker.severity,
+          status: update.linkedBlocker.status,
+        }
+      : null,
     createdAt: update.createdAt ?? null,
     updatedAt: update.updatedAt ?? null,
   };
@@ -127,6 +149,14 @@ export function sanitizeBlocker(
     status: blocker.status,
     reportedBy: sanitizeUser(blocker.reportedBy),
     assignedTo: sanitizeUser(blocker.assignedTo),
+    relatedTask: blocker.relatedTask
+      ? {
+          documentId: blocker.relatedTask.documentId,
+          title: blocker.relatedTask.title,
+          status: blocker.relatedTask.status,
+          priority: blocker.relatedTask.priority,
+        }
+      : null,
     resolutionNotes: blocker.resolutionNotes ?? null,
     resolvedAt: blocker.resolvedAt ?? null,
     createdAt: blocker.createdAt ?? null,

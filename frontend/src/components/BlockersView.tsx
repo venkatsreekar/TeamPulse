@@ -11,12 +11,15 @@ import type {
   KnowledgeCategory,
   PaginationMeta,
   SanitizedUser,
+  TaskItem,
 } from '@/types/teampulse';
-import { BlockerSeverityBadge, BlockerStatusBadge, InactiveBadge } from './Badges';
+import { BlockerSeverityBadge, BlockerStatusBadge, InactiveBadge, TaskStatusBadge } from './Badges';
 import { CloseIcon, PlusIcon, RefreshIcon, SearchIcon } from './Icons';
 
 interface BlockersViewProps {
   user: SanitizedUser;
+  initialRelatedTask?: string;
+  initialReportForTask?: string;
 }
 
 const BLOCKER_SEVERITIES: BlockerSeverity[] = ['Low', 'Medium', 'High'];
@@ -29,7 +32,11 @@ const KNOWLEDGE_CATEGORIES: KnowledgeCategory[] = [
   'Other',
 ];
 
-export default function BlockersView({ user }: BlockersViewProps) {
+export default function BlockersView({
+  user,
+  initialRelatedTask = '',
+  initialReportForTask = '',
+}: BlockersViewProps) {
   const router = useRouter();
   const isDeveloper = user.role?.name === 'Developer';
   const canManageBlockers =
@@ -44,6 +51,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
   });
   const [activeMembers, setActiveMembers] = useState<SanitizedUser[]>([]);
   const [allMembers, setAllMembers] = useState<SanitizedUser[]>([]);
+  const [availableTasks, setAvailableTasks] = useState<TaskItem[]>([]);
   const [createdArticleLinks, setCreatedArticleLinks] = useState<Record<string, string>>({});
 
   // Filters
@@ -52,6 +60,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
   const [statusFilter, setStatusFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
   const [assignedToFilter, setAssignedToFilter] = useState('');
+  const [relatedTaskFilter, setRelatedTaskFilter] = useState(initialRelatedTask);
   const [page, setPage] = useState(1);
 
   // UI state
@@ -65,12 +74,20 @@ export default function BlockersView({ user }: BlockersViewProps) {
   const [selectedBlocker, setSelectedBlocker] = useState<BlockerItem | null>(null);
 
   // Report modal (Developer only)
-  const [reportOpen, setReportOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(() =>
+    Boolean(isDeveloper && initialReportForTask)
+  );
   const [reportForm, setReportForm] = useState<{
     title: string;
     description: string;
     severity: BlockerSeverity;
-  }>({ title: '', description: '', severity: 'Medium' });
+    relatedTaskId: string;
+  }>(() => ({
+    title: '',
+    description: '',
+    severity: 'Medium',
+    relatedTaskId: isDeveloper ? initialReportForTask : '',
+  }));
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
 
@@ -82,6 +99,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
     severity: BlockerSeverity;
     status: BlockerStatus;
     assignedToId: string;
+    relatedTaskId: string;
     resolutionNotes: string;
   }>({
     title: '',
@@ -89,6 +107,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
     severity: 'Medium',
     status: 'Open',
     assignedToId: '',
+    relatedTaskId: '',
     resolutionNotes: '',
   });
   const [editError, setEditError] = useState<string | null>(null);
@@ -119,9 +138,10 @@ export default function BlockersView({ user }: BlockersViewProps) {
     if (statusFilter) params.set('status', statusFilter);
     if (severityFilter) params.set('severity', severityFilter);
     if (canManageBlockers && assignedToFilter) params.set('assignedTo', assignedToFilter);
+    if (relatedTaskFilter) params.set('relatedTask', relatedTaskFilter);
     if (appliedSearch) params.set('q', appliedSearch);
     return params.toString();
-  }, [page, statusFilter, severityFilter, assignedToFilter, appliedSearch, canManageBlockers]);
+  }, [page, statusFilter, severityFilter, assignedToFilter, relatedTaskFilter, appliedSearch, canManageBlockers]);
 
   const loadBlockers = useCallback(async () => {
     setLoading(true);
@@ -217,8 +237,28 @@ export default function BlockersView({ user }: BlockersViewProps) {
     };
   }, [canManageBlockers]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/tasks?pageSize=100', { cache: 'no-store' });
+        if (!cancelled && res.ok) {
+          const json = await res.json().catch(() => ({}));
+          if (!cancelled) {
+            setAvailableTasks(Array.isArray(json.data) ? json.data : []);
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   function openReportModal() {
-    setReportForm({ title: '', description: '', severity: 'Medium' });
+    setReportForm({ title: '', description: '', severity: 'Medium', relatedTaskId: '' });
     setReportError(null);
     setReportOpen(true);
   }
@@ -248,6 +288,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
             title,
             description,
             severity: reportForm.severity,
+            ...(reportForm.relatedTaskId ? { relatedTask: reportForm.relatedTaskId } : {}),
           },
         }),
       });
@@ -265,7 +306,12 @@ export default function BlockersView({ user }: BlockersViewProps) {
       setReportOpen(false);
       setFeedback({ message: 'Blocker reported successfully.' });
       const filtersActive = Boolean(
-        page !== 1 || appliedSearch || statusFilter || severityFilter || assignedToFilter
+        page !== 1 ||
+          appliedSearch ||
+          statusFilter ||
+          severityFilter ||
+          assignedToFilter ||
+          relatedTaskFilter
       );
       if (filtersActive) {
         setPage(1);
@@ -274,6 +320,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
         setStatusFilter('');
         setSeverityFilter('');
         setAssignedToFilter('');
+        setRelatedTaskFilter('');
       } else {
         await loadBlockers();
       }
@@ -296,6 +343,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
         blocker.assignedTo && !blocker.assignedTo.blocked
           ? String(blocker.assignedTo.id)
           : '',
+      relatedTaskId: blocker.relatedTask?.documentId ?? '',
       resolutionNotes: blocker.resolutionNotes ?? '',
     });
   }
@@ -329,6 +377,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
       dataPayload.severity = editForm.severity;
       dataPayload.status = editForm.status;
       dataPayload.resolutionNotes = resolutionNotes || null;
+      dataPayload.relatedTask = editForm.relatedTaskId || null;
 
       // Preserve historical inactive assignee unless explicitly reassigned to an active member
       const wasInactiveAssignee = Boolean(editingBlocker.assignedTo?.blocked);
@@ -511,7 +560,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
   }
 
   const hasFilters = Boolean(
-    appliedSearch || statusFilter || severityFilter || assignedToFilter
+    appliedSearch || statusFilter || severityFilter || assignedToFilter || relatedTaskFilter
   );
 
   return (
@@ -682,6 +731,7 @@ export default function BlockersView({ user }: BlockersViewProps) {
                   setStatusFilter('');
                   setSeverityFilter('');
                   setAssignedToFilter('');
+                  setRelatedTaskFilter('');
                   setPage(1);
                 }}
                 className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50"
@@ -745,6 +795,11 @@ export default function BlockersView({ user }: BlockersViewProps) {
                           <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                             {blocker.description}
                           </p>
+                          {blocker.relatedTask && (
+                            <p className="mt-1 text-[11px] font-medium text-blue-700">
+                              Task: {blocker.relatedTask.title} ({blocker.relatedTask.status})
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-4">
                           <BlockerSeverityBadge severity={blocker.severity} />
@@ -839,6 +894,11 @@ export default function BlockersView({ user }: BlockersViewProps) {
                       <BlockerSeverityBadge severity={blocker.severity} />
                     </div>
                     <p className="line-clamp-2 text-xs text-slate-500">{blocker.description}</p>
+                    {blocker.relatedTask && (
+                      <p className="text-[11px] font-medium text-blue-700">
+                        Linked Task: {blocker.relatedTask.title} ({blocker.relatedTask.status})
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <BlockerStatusBadge status={blocker.status} />
                       <div className="flex items-center gap-1.5 text-slate-600">
@@ -993,6 +1053,17 @@ export default function BlockersView({ user }: BlockersViewProps) {
                   {formatTimestamp(selectedBlocker.resolvedAt)}
                 </dd>
               </div>
+              {selectedBlocker.relatedTask && (
+                <div className="sm:col-span-2">
+                  <dt className="font-medium text-slate-400">Linked Task</dt>
+                  <dd className="mt-1 flex flex-wrap items-center gap-2 font-medium text-slate-800">
+                    <Link href="/tasks" className="text-blue-600 hover:underline">
+                      {selectedBlocker.relatedTask.title}
+                    </Link>
+                    <TaskStatusBadge status={selectedBlocker.relatedTask.status} />
+                  </dd>
+                </div>
+              )}
             </dl>
 
             <div className="mt-6 flex flex-wrap justify-end gap-2">
@@ -1107,6 +1178,30 @@ export default function BlockersView({ user }: BlockersViewProps) {
                   {BLOCKER_SEVERITIES.map((sev) => (
                     <option key={sev} value={sev}>
                       {sev}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="blk-related-task"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Related Assigned Task (Optional)
+                </label>
+                <select
+                  id="blk-related-task"
+                  value={reportForm.relatedTaskId}
+                  onChange={(e) =>
+                    setReportForm((f) => ({ ...f, relatedTaskId: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="">None (Standalone Blocker)</option>
+                  {availableTasks.map((t) => (
+                    <option key={t.documentId} value={t.documentId}>
+                      {t.title} ({t.status})
                     </option>
                   ))}
                 </select>
@@ -1278,6 +1373,40 @@ export default function BlockersView({ user }: BlockersViewProps) {
                     {activeMembers.map((member) => (
                       <option key={member.id} value={String(member.id)}>
                         {getUserDisplayName(member)} ({member.role?.name})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {canManageBlockers && (
+                <div>
+                  <label
+                    htmlFor="edit-blk-related-task"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Related Task (Optional)
+                  </label>
+                  <select
+                    id="edit-blk-related-task"
+                    value={editForm.relatedTaskId}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, relatedTaskId: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="">None</option>
+                    {editingBlocker.relatedTask &&
+                      !availableTasks.some(
+                        (t) => t.documentId === editingBlocker.relatedTask?.documentId
+                      ) && (
+                        <option value={editingBlocker.relatedTask.documentId}>
+                          {editingBlocker.relatedTask.title} ({editingBlocker.relatedTask.status})
+                        </option>
+                      )}
+                    {availableTasks.map((t) => (
+                      <option key={t.documentId} value={t.documentId}>
+                        {t.title} ({t.status})
                       </option>
                     ))}
                   </select>

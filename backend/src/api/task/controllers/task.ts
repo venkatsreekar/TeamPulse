@@ -1,6 +1,6 @@
 import { errors } from '@strapi/utils';
 import { isAdminOrLead, isDeveloper, requireActiveUser } from '../../../utils/roles';
-import { sanitizeTask } from '../../../utils/sanitize';
+import { sanitizeTask, type TaskActiveBlockerSummary } from '../../../utils/sanitize';
 import { findUserByIdOrDocumentId, resolveActiveAssigneeId, USER_SAFE_POPULATE } from '../../../utils/users';
 import {
   assertOnlyAllowedKeys,
@@ -14,6 +14,7 @@ import {
 const { ForbiddenError, NotFoundError, ValidationError } = errors;
 
 const TASK_UID = 'api::task.task';
+const BLOCKER_UID = 'api::blocker.blocker';
 const TASK_STATUSES = ['To Do', 'In Progress', 'Review', 'Completed'] as const;
 const TASK_PRIORITIES = ['Low', 'Medium', 'High'] as const;
 
@@ -21,6 +22,48 @@ const TASK_POPULATE = {
   assignee: { populate: USER_SAFE_POPULATE },
   createdByUser: { populate: USER_SAFE_POPULATE },
 };
+
+/**
+ * Fetches unresolved blockers linked to the given task documentIds.
+ */
+async function getTaskActiveBlockersMap(
+  taskDocumentIds: string[]
+): Promise<Map<string, TaskActiveBlockerSummary[]>> {
+  const map = new Map<string, TaskActiveBlockerSummary[]>();
+  const uniqueIds = Array.from(new Set(taskDocumentIds.filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    return map;
+  }
+
+  const blockers = await strapi.documents(BLOCKER_UID).findMany({
+    filters: {
+      status: { $ne: 'Resolved' },
+      relatedTask: { documentId: { $in: uniqueIds } },
+    },
+    populate: {
+      relatedTask: { fields: ['documentId'] },
+    },
+    sort: [{ createdAt: 'desc' }],
+    limit: 500,
+  });
+
+  for (const blocker of blockers as any[]) {
+    const taskDocId = blocker.relatedTask?.documentId;
+    if (typeof taskDocId !== 'string' || taskDocId.length === 0) {
+      continue;
+    }
+    const existing = map.get(taskDocId) ?? [];
+    existing.push({
+      documentId: blocker.documentId,
+      title: blocker.title,
+      severity: blocker.severity,
+      status: blocker.status,
+    });
+    map.set(taskDocId, existing);
+  }
+
+  return map;
+}
 
 export default {
   async find(ctx: any) {
@@ -76,8 +119,16 @@ export default {
       strapi.documents(TASK_UID).count({ filters }),
     ]);
 
+    const activeBlockersMap = await getTaskActiveBlockersMap(
+      tasks.map((task: any) => task.documentId)
+    );
+
     ctx.body = {
-      data: tasks.map(sanitizeTask),
+      data: tasks.map((task: any) =>
+        sanitizeTask(task, {
+          activeBlockers: activeBlockersMap.get(task.documentId) ?? [],
+        })
+      ),
       meta: {
         pagination: {
           page,
@@ -106,8 +157,12 @@ export default {
       throw new ForbiddenError('You can only view tasks assigned to you');
     }
 
+    const activeBlockersMap = await getTaskActiveBlockersMap([task.documentId]);
+
     ctx.body = {
-      data: sanitizeTask(task),
+      data: sanitizeTask(task, {
+        activeBlockers: activeBlockersMap.get(task.documentId) ?? [],
+      }),
     };
   },
 
@@ -150,7 +205,7 @@ export default {
 
     ctx.status = 201;
     ctx.body = {
-      data: sanitizeTask(created),
+      data: sanitizeTask(created, { activeBlockers: [] }),
     };
   },
 
@@ -221,8 +276,16 @@ export default {
       populate: TASK_POPULATE,
     });
 
+    if (!updated) {
+      throw new NotFoundError('Task not found');
+    }
+
+    const activeBlockersMap = await getTaskActiveBlockersMap([updated.documentId]);
+
     ctx.body = {
-      data: sanitizeTask(updated),
+      data: sanitizeTask(updated, {
+        activeBlockers: activeBlockersMap.get(updated.documentId) ?? [],
+      }),
     };
   },
 };

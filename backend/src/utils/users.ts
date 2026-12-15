@@ -1,4 +1,7 @@
 import { errors } from '@strapi/utils';
+import { getAsiaKolkataDateString } from './date';
+import { APP_ROLES } from './roles';
+import { sanitizeUser } from './sanitize';
 
 const { ValidationError, NotFoundError } = errors;
 
@@ -75,4 +78,45 @@ export async function resolveActiveAssigneeId(
   }
 
   return Number(user.id);
+}
+
+/**
+ * Computes today's Asia/Kolkata standup submission status across all active Developers.
+ */
+export async function getStandupComplianceToday(strapi: any) {
+  const todayDate = getAsiaKolkataDateString();
+  const [activeDevelopers, todaysUpdates] = await Promise.all([
+    strapi.db.query(USER_UID).findMany({
+      where: {
+        blocked: false,
+        role: { name: APP_ROLES.DEVELOPER },
+      },
+      populate: ['role', 'teamProfile'],
+      orderBy: [{ id: 'asc' }],
+    }),
+    strapi.documents('api::daily-update.daily-update').findMany({
+      filters: { date: todayDate },
+      populate: { user: { fields: ['id'] } },
+      limit: 500,
+    }),
+  ]);
+
+  const submittedIds = new Set<number>();
+  for (const upd of todaysUpdates as Array<{ user?: { id?: number } }>) {
+    if (upd.user?.id !== undefined) {
+      submittedIds.add(Number(upd.user.id));
+    }
+  }
+
+  const missingDevelopers = (activeDevelopers as any[])
+    .filter((dev) => !submittedIds.has(Number(dev.id)))
+    .map(sanitizeUser)
+    .filter(Boolean);
+
+  return {
+    date: todayDate,
+    expectedDevelopers: activeDevelopers.length,
+    submittedTodayCount: activeDevelopers.length - missingDevelopers.length,
+    missingDevelopers,
+  };
 }

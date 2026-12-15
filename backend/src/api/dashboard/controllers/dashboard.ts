@@ -1,6 +1,6 @@
 import { ALL_APP_ROLE_NAMES, isAdminOrLead, requireActiveUser } from '../../../utils/roles';
 import { sanitizeDailyUpdate, sanitizeUser } from '../../../utils/sanitize';
-import { USER_SAFE_POPULATE } from '../../../utils/users';
+import { getStandupComplianceToday, USER_SAFE_POPULATE } from '../../../utils/users';
 
 const USER_UID = 'plugin::users-permissions.user';
 const TASK_UID = 'api::task.task';
@@ -138,6 +138,7 @@ export default {
       recentTasks,
       recentBlockers,
       recentArticles,
+      standupCompliance,
     ] = await Promise.all([
       teamScope
         ? strapi.db.query(USER_UID).count({
@@ -158,7 +159,10 @@ export default {
       countBlockersByStatus(),
       strapi.documents(DAILY_UPDATE_UID).findMany({
         filters: dailyUpdateScopeFilter,
-        populate: { user: { populate: USER_SAFE_POPULATE } },
+        populate: {
+          user: { populate: USER_SAFE_POPULATE },
+          linkedBlocker: { fields: ['documentId', 'title', 'severity', 'status'] },
+        },
         sort: [{ date: 'desc' }, { createdAt: 'desc' }],
         limit: 5,
       }),
@@ -186,6 +190,7 @@ export default {
         sort: [{ createdAt: 'desc' }],
         limit: 5,
       }),
+      teamScope ? getStandupComplianceToday(strapi) : Promise.resolve(null),
     ]);
 
     const recentActivity = [
@@ -222,6 +227,7 @@ export default {
 
     if (teamScope) {
       payload.activeTeamMembers = activeTeamMembers;
+      payload.standupCompliance = standupCompliance;
     }
 
     ctx.body = {

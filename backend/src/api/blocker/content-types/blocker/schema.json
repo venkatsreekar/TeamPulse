@@ -51,6 +51,11 @@
     "resolvedAt": {
       "type": "datetime",
       "required": false
+    },
+    "relatedTask": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::task.task"
     }
   }
 }

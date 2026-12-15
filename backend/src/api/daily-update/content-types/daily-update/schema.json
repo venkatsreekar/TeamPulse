@@ -43,6 +43,11 @@
       "unique": true,
       "private": true,
       "required": true
+    },
+    "linkedBlocker": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::blocker.blocker"
     }
   }
 }

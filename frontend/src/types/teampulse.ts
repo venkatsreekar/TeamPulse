@@ -23,6 +23,13 @@ export interface SanitizedUser {
 export type TaskStatus = 'To Do' | 'In Progress' | 'Review' | 'Completed';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
+export interface TaskActiveBlockerSummary {
+  documentId: string;
+  title: string;
+  severity: BlockerSeverity;
+  status: BlockerStatus;
+}
+
 export interface TaskItem {
   id: number | null;
   documentId: string;
@@ -33,8 +40,17 @@ export interface TaskItem {
   dueDate: string | null;
   assignee: SanitizedUser | null;
   createdBy: SanitizedUser | null;
+  unresolvedBlockerCount?: number;
+  activeBlockers?: TaskActiveBlockerSummary[];
   createdAt: string | null;
   updatedAt: string | null;
+}
+
+export interface LinkedDailyBlockerSummary {
+  documentId: string;
+  title: string;
+  severity: BlockerSeverity;
+  status: BlockerStatus;
 }
 
 export interface DailyUpdateSummary {
@@ -45,6 +61,7 @@ export interface DailyUpdateSummary {
   today: string;
   hasBlockers: boolean;
   blockerDetails: string | null;
+  linkedBlocker?: LinkedDailyBlockerSummary | null;
   user: SanitizedUser | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -52,6 +69,13 @@ export interface DailyUpdateSummary {
 
 export type BlockerSeverity = 'Low' | 'Medium' | 'High';
 export type BlockerStatus = 'Open' | 'In Progress' | 'Resolved';
+
+export interface RelatedTaskSummary {
+  documentId: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+}
 
 export interface BlockerItem {
   id: number | null;
@@ -62,6 +86,7 @@ export interface BlockerItem {
   status: BlockerStatus;
   reportedBy: SanitizedUser | null;
   assignedTo: SanitizedUser | null;
+  relatedTask?: RelatedTaskSummary | null;
   resolutionNotes: string | null;
   resolvedAt: string | null;
   hasKnowledgeArticle?: boolean;
@@ -104,9 +129,17 @@ export interface RecentActivityItem {
   timestamp: string;
 }
 
+export interface StandupComplianceSummary {
+  date: string;
+  expectedDevelopers: number;
+  submittedTodayCount: number;
+  missingDevelopers: SanitizedUser[];
+}
+
 export interface DashboardSummary {
   scope: 'team' | 'developer';
   activeTeamMembers?: number;
+  standupCompliance?: StandupComplianceSummary;
   taskCounts: {
     total: number;
     toDo: number;

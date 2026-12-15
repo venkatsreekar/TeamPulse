@@ -435,6 +435,66 @@ export default function DashboardView({ user }: DashboardViewProps) {
         </div>
       </section>
 
+      {/* Team Standup Compliance Tracker (Admin & Team Lead only) */}
+      {isTeamScope && summary.standupCompliance && (
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Today&apos;s Standup Check-In
+                </h2>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                  {formatCalendarDate(summary.standupCompliance.date)} IST
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    summary.standupCompliance.missingDevelopers.length === 0
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  {summary.standupCompliance.submittedTodayCount}/
+                  {summary.standupCompliance.expectedDevelopers} Submitted
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {summary.standupCompliance.expectedDevelopers === 0
+                  ? 'No active developers assigned to daily standups.'
+                  : summary.standupCompliance.missingDevelopers.length === 0
+                    ? 'All active developers have posted their daily standup update today.'
+                    : `${summary.standupCompliance.missingDevelopers.length} active developer${
+                        summary.standupCompliance.missingDevelopers.length > 1 ? 's have' : ' has'
+                      } not posted today's standup yet.`}
+              </p>
+            </div>
+            <Link
+              href="/daily-updates"
+              className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+            >
+              View Standups →
+            </Link>
+          </div>
+
+          {summary.standupCompliance.missingDevelopers.length > 0 && (
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              {summary.standupCompliance.missingDevelopers.map((dev) => (
+                <div
+                  key={dev.id}
+                  className="inline-flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-1.5 text-xs"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-[10px] font-semibold text-amber-800">
+                    {getUserInitials(dev)}
+                  </span>
+                  <span className="font-medium text-slate-900">{getUserDisplayName(dev)}</span>
+                  <span className="text-[11px] text-amber-700">Pending</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Bottom Row: Recent Record Activity & Recent Daily Updates */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">

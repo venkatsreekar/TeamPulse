@@ -2,8 +2,12 @@ import { errors } from '@strapi/utils';
 import { normalizeDailyUpdateDate } from '../../../utils/date';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
 import { isDeveloper, requireActiveUser } from '../../../utils/roles';
-import { sanitizeDailyUpdate } from '../../../utils/sanitize';
-import { findUserByIdOrDocumentId, USER_SAFE_POPULATE } from '../../../utils/users';
+import { canViewBlocker, sanitizeDailyUpdate } from '../../../utils/sanitize';
+import {
+  findUserByIdOrDocumentId,
+  getStandupComplianceToday,
+  USER_SAFE_POPULATE,
+} from '../../../utils/users';
 import {
   assertOnlyAllowedKeys,
   optionalNullableString,
@@ -15,10 +19,51 @@ import {
 const { ForbiddenError, NotFoundError, ValidationError } = errors;
 
 const DAILY_UPDATE_UID = 'api::daily-update.daily-update';
+const BLOCKER_UID = 'api::blocker.blocker';
 
 const DAILY_UPDATE_POPULATE = {
   user: { populate: USER_SAFE_POPULATE },
+  linkedBlocker: {
+    fields: ['documentId', 'title', 'severity', 'status'] as (
+      | 'documentId'
+      | 'title'
+      | 'severity'
+      | 'status'
+    )[],
+  },
 };
+
+/**
+ * Validates an optional linkedBlocker reference against blockers visible to the current user.
+ */
+async function resolveLinkedBlockerId(currentUser: any, rawValue: unknown): Promise<number | null> {
+  if (rawValue === null || rawValue === '') {
+    return null;
+  }
+
+  const ref = String(rawValue).trim();
+  if (!ref) {
+    return null;
+  }
+
+  const blocker = (await strapi.documents(BLOCKER_UID).findOne({
+    documentId: ref,
+    populate: {
+      reportedBy: { fields: ['id'] },
+      assignedTo: { fields: ['id'] },
+    },
+  })) as any;
+
+  if (!blocker) {
+    throw new NotFoundError('Linked blocker not found');
+  }
+
+  if (!canViewBlocker(currentUser, blocker)) {
+    throw new ForbiddenError('You do not have permission to link this blocker');
+  }
+
+  return Number(blocker.id);
+}
 
 export default {
   async find(ctx: any) {
@@ -39,16 +84,20 @@ export default {
     } else if (userFilter !== undefined && userFilter !== '') {
       const targetUser = await findUserByIdOrDocumentId(strapi, String(userFilter));
       if (!targetUser) {
+        const standupCompliance = await getStandupComplianceToday(strapi);
         ctx.body = {
           data: [],
-          meta: { pagination: { page, pageSize, pageCount: 1, total: 0 } },
+          meta: {
+            pagination: { page, pageSize, pageCount: 1, total: 0 },
+            standupCompliance,
+          },
         };
         return;
       }
       filters.user = { id: targetUser.id };
     }
 
-    const [updates, total] = await Promise.all([
+    const [updates, total, standupCompliance] = await Promise.all([
       strapi.documents(DAILY_UPDATE_UID).findMany({
         filters,
         populate: DAILY_UPDATE_POPULATE,
@@ -57,18 +106,24 @@ export default {
         start: (page - 1) * pageSize,
       }),
       strapi.documents(DAILY_UPDATE_UID).count({ filters }),
+      !isDeveloper(currentUser) ? getStandupComplianceToday(strapi) : Promise.resolve(undefined),
     ]);
+
+    const meta: Record<string, any> = {
+      pagination: {
+        page,
+        pageSize,
+        pageCount: Math.max(1, Math.ceil(total / pageSize)),
+        total,
+      },
+    };
+    if (standupCompliance) {
+      meta.standupCompliance = standupCompliance;
+    }
 
     ctx.body = {
       data: updates.map(sanitizeDailyUpdate),
-      meta: {
-        pagination: {
-          page,
-          pageSize,
-          pageCount: Math.max(1, Math.ceil(total / pageSize)),
-          total,
-        },
-      },
+      meta,
     };
   },
 
@@ -103,7 +158,7 @@ export default {
     const body = unwrapBodyData(ctx);
     assertOnlyAllowedKeys(
       body,
-      ['date', 'yesterday', 'today', 'hasBlockers', 'blockerDetails'],
+      ['date', 'yesterday', 'today', 'hasBlockers', 'blockerDetails', 'linkedBlocker'],
       'Invalid or unauthorized daily update fields'
     );
 
@@ -121,6 +176,11 @@ export default {
       throw new ValidationError('blockerDetails is required when hasBlockers is true');
     }
 
+    const linkedBlockerId =
+      body.linkedBlocker !== undefined
+        ? await resolveLinkedBlockerId(currentUser, body.linkedBlocker)
+        : null;
+
     const uniqueKey = `${currentUser.id}:${normalizedDate}`;
 
     try {
@@ -131,6 +191,7 @@ export default {
           today,
           hasBlockers,
           blockerDetails,
+          linkedBlocker: linkedBlockerId,
           user: currentUser.id,
           uniqueKey,
         },
@@ -176,7 +237,7 @@ export default {
 
     assertOnlyAllowedKeys(
       body,
-      ['date', 'yesterday', 'today', 'hasBlockers', 'blockerDetails'],
+      ['date', 'yesterday', 'today', 'hasBlockers', 'blockerDetails', 'linkedBlocker'],
       'Invalid or immutable daily update fields'
     );
 
@@ -205,6 +266,10 @@ export default {
 
     if (body.blockerDetails !== undefined) {
       updateData.blockerDetails = optionalNullableString(body.blockerDetails, 'blockerDetails') ?? null;
+    }
+
+    if (body.linkedBlocker !== undefined) {
+      updateData.linkedBlocker = await resolveLinkedBlockerId(currentUser, body.linkedBlocker);
     }
 
     const finalHasBlockers =
