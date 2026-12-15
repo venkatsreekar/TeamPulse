@@ -97,7 +97,6 @@ export function sanitizeDailyUpdate(update: any) {
     id: update.id ?? null,
     documentId: update.documentId,
     date: update.date,
-    yesterday: update.yesterday,
     today: update.today,
     hasBlockers: Boolean(update.hasBlockers),
     blockerDetails: update.blockerDetails ?? null,

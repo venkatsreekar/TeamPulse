@@ -26,7 +26,6 @@ interface DailyUpdatesViewProps {
 
 interface DailyUpdateFormState {
   date: string;
-  yesterday: string;
   today: string;
   hasBlockers: boolean;
   blockerDetails: string;
@@ -93,7 +92,6 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
   const [editingUpdate, setEditingUpdate] = useState<DailyUpdateSummary | null>(null);
   const [form, setForm] = useState<DailyUpdateFormState>({
     date: kolkataToday,
-    yesterday: '',
     today: '',
     hasBlockers: false,
     blockerDetails: '',
@@ -214,7 +212,6 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
     setFormError(null);
     setForm({
       date: getAsiaKolkataTodayString(),
-      yesterday: '',
       today: '',
       hasBlockers: false,
       blockerDetails: '',
@@ -231,7 +228,6 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
     setFormError(null);
     setForm({
       date: item.date,
-      yesterday: item.yesterday,
       today: item.today,
       hasBlockers: Boolean(item.hasBlockers),
       blockerDetails: item.blockerDetails ?? '',
@@ -328,16 +324,11 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
     setFormError(null);
     setDuplicateConflictUpdate(null);
 
-    const yesterday = form.yesterday.trim();
     const today = form.today.trim();
     const blockerDetails = form.blockerDetails.trim();
 
     if (!form.date || !/^\d{4}-\d{2}-\d{2}$/.test(form.date)) {
       setFormError('Please enter a valid date (YYYY-MM-DD).');
-      return;
-    }
-    if (!yesterday) {
-      setFormError('Please describe what you worked on yesterday.');
       return;
     }
     if (!today) {
@@ -363,7 +354,6 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
         body: JSON.stringify({
           data: {
             date: form.date,
-            yesterday,
             today,
             hasBlockers: form.hasBlockers,
             blockerDetails: form.hasBlockers ? blockerDetails : null,
@@ -744,24 +734,13 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="rounded-xl bg-slate-50/80 p-3.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                      Worked On Yesterday
-                    </p>
-                    <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-800">
-                      {update.yesterday}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl bg-blue-50/40 p-3.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-500">
-                      Planned For Today
-                    </p>
-                    <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-800">
-                      {update.today}
-                    </p>
-                  </div>
+                <div className="mt-4 rounded-xl bg-blue-50/40 p-3.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-500">
+                    Planned For Today
+                  </p>
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-800">
+                    {update.today}
+                  </p>
                 </div>
 
                     {update.hasBlockers && update.blockerDetails && (
@@ -879,24 +858,6 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   required
                   value={form.date}
                   onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="du-yesterday"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
-                >
-                  What did you work on yesterday? *
-                </label>
-                <textarea
-                  id="du-yesterday"
-                  rows={3}
-                  required
-                  value={form.yesterday}
-                  onChange={(e) => setForm((f) => ({ ...f, yesterday: e.target.value }))}
-                  placeholder="Completed API routes and verified validation..."
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>

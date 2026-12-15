@@ -16,10 +16,6 @@
       "type": "date",
       "required": true
     },
-    "yesterday": {
-      "type": "text",
-      "required": true
-    },
     "today": {
       "type": "text",
       "required": true

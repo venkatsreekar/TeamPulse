@@ -575,7 +575,6 @@ export interface ApiDailyUpdateDailyUpdate extends Struct.CollectionTypeSchema {
       'manyToOne',
       'plugin::users-permissions.user'
     >;
-    yesterday: Schema.Attribute.Text & Schema.Attribute.Required;
   };
 }
 

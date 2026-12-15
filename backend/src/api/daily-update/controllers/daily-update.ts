@@ -158,12 +158,11 @@ export default {
     const body = unwrapBodyData(ctx);
     assertOnlyAllowedKeys(
       body,
-      ['date', 'yesterday', 'today', 'hasBlockers', 'blockerDetails', 'linkedBlocker'],
+      ['date', 'today', 'hasBlockers', 'blockerDetails', 'linkedBlocker'],
       'Invalid or unauthorized daily update fields'
     );
 
     const normalizedDate = normalizeDailyUpdateDate(body.date);
-    const yesterday = requireNonEmptyString(body.yesterday, 'yesterday', { minLength: 1 });
     const today = requireNonEmptyString(body.today, 'today', { minLength: 1 });
 
     if (body.hasBlockers !== undefined && typeof body.hasBlockers !== 'boolean') {
@@ -187,7 +186,6 @@ export default {
       const created = await strapi.documents(DAILY_UPDATE_UID).create({
         data: {
           date: normalizedDate,
-          yesterday,
           today,
           hasBlockers,
           blockerDetails,
@@ -237,7 +235,7 @@ export default {
 
     assertOnlyAllowedKeys(
       body,
-      ['date', 'yesterday', 'today', 'hasBlockers', 'blockerDetails', 'linkedBlocker'],
+      ['date', 'today', 'hasBlockers', 'blockerDetails', 'linkedBlocker'],
       'Invalid or immutable daily update fields'
     );
 
@@ -247,10 +245,6 @@ export default {
       const normalizedDate = normalizeDailyUpdateDate(body.date);
       updateData.date = normalizedDate;
       updateData.uniqueKey = `${currentUser.id}:${normalizedDate}`;
-    }
-
-    if (body.yesterday !== undefined) {
-      updateData.yesterday = requireNonEmptyString(body.yesterday, 'yesterday', { minLength: 1 });
     }
 
     if (body.today !== undefined) {

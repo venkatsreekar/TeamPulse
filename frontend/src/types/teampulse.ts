@@ -57,7 +57,6 @@ export interface DailyUpdateSummary {
   id: number | null;
   documentId: string;
   date: string;
-  yesterday: string;
   today: string;
   hasBlockers: boolean;
   blockerDetails: string | null;
