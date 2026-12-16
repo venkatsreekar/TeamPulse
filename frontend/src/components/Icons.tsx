@@ -165,3 +165,20 @@ export function EyeOffIcon({ className = 'w-4 h-4' }: IconProps) {
     </svg>
   );
 }
+
+export function ChevronDownIcon({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg width="16" height="16" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+    </svg>
+  );
+}
+
+export function UserIcon({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg width="16" height="16" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6.75a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 20.118a7.5 7.5 0 0115 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.5-1.632z" />
+    </svg>
+  );
+}
