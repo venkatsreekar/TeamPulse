@@ -39,6 +39,7 @@ const ROLE_STYLES: Record<AppRoleName, string> = {
   Admin: 'bg-indigo-50 text-indigo-700 border-indigo-200/70',
   'Team Lead': 'bg-blue-50 text-blue-700 border-blue-200/70',
   Developer: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+  Tester: 'bg-teal-50 text-teal-700 border-teal-200/70',
 };
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {

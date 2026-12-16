@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getUserDisplayName, getUserInitials } from '@/lib/format';
-import type { AppRoleName, PaginationMeta, SanitizedUser } from '@/types/teampulse';
+import { ALL_APP_ROLES, type AppRoleName, type PaginationMeta, type SanitizedUser } from '@/types/teampulse';
 import { ActiveBadge, InactiveBadge, RoleBadge } from './Badges';
 import { CloseIcon, PlusIcon, RefreshIcon, SearchIcon } from './Icons';
 
@@ -11,7 +11,7 @@ interface TeamViewProps {
   user: SanitizedUser;
 }
 
-const APP_ROLES: AppRoleName[] = ['Admin', 'Team Lead', 'Developer'];
+const APP_ROLES = ALL_APP_ROLES;
 
 interface CreateMemberFormState {
   displayName: string;

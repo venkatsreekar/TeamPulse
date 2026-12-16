@@ -89,7 +89,7 @@ export async function getStandupComplianceToday(strapi: any) {
     strapi.db.query(USER_UID).findMany({
       where: {
         blocked: false,
-        role: { name: APP_ROLES.DEVELOPER },
+        role: { name: { $in: [APP_ROLES.DEVELOPER, APP_ROLES.TESTER] } },
       },
       populate: ['role', 'teamProfile'],
       orderBy: [{ id: 'asc' }],

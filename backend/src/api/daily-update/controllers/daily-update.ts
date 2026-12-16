@@ -1,7 +1,7 @@
 import { errors } from '@strapi/utils';
 import { normalizeDailyUpdateDate } from '../../../utils/date';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
-import { isDeveloper, requireActiveUser } from '../../../utils/roles';
+import { isDeveloperOrTester, requireActiveUser } from '../../../utils/roles';
 import { canViewBlocker, sanitizeDailyUpdate } from '../../../utils/sanitize';
 import {
   findUserByIdOrDocumentId,
@@ -79,7 +79,7 @@ export default {
       filters.date = normalizeDailyUpdateDate(String(dateFilter));
     }
 
-    if (isDeveloper(currentUser)) {
+    if (isDeveloperOrTester(currentUser)) {
       filters.user = { id: currentUser.id };
     } else if (userFilter !== undefined && userFilter !== '') {
       const targetUser = await findUserByIdOrDocumentId(strapi, String(userFilter));
@@ -106,7 +106,7 @@ export default {
         start: (page - 1) * pageSize,
       }),
       strapi.documents(DAILY_UPDATE_UID).count({ filters }),
-      !isDeveloper(currentUser) ? getStandupComplianceToday(strapi) : Promise.resolve(undefined),
+      !isDeveloperOrTester(currentUser) ? getStandupComplianceToday(strapi) : Promise.resolve(undefined),
     ]);
 
     const meta: Record<string, any> = {
@@ -140,7 +140,7 @@ export default {
       throw new NotFoundError('Daily update not found');
     }
 
-    if (isDeveloper(currentUser) && Number(update.user?.id) !== Number(currentUser.id)) {
+    if (isDeveloperOrTester(currentUser) && Number(update.user?.id) !== Number(currentUser.id)) {
       throw new ForbiddenError('You can only view your own daily updates');
     }
 
@@ -151,8 +151,8 @@ export default {
 
   async create(ctx: any) {
     const currentUser = requireActiveUser(ctx);
-    if (!isDeveloper(currentUser)) {
-      throw new ForbiddenError('Only Developers can submit daily updates');
+    if (!isDeveloperOrTester(currentUser)) {
+      throw new ForbiddenError('Only Developers or Testers can submit daily updates');
     }
 
     const body = unwrapBodyData(ctx);
@@ -210,8 +210,8 @@ export default {
 
   async update(ctx: any) {
     const currentUser = requireActiveUser(ctx);
-    if (!isDeveloper(currentUser)) {
-      throw new ForbiddenError('Only Developers can edit daily updates');
+    if (!isDeveloperOrTester(currentUser)) {
+      throw new ForbiddenError('Only Developers or Testers can edit daily updates');
     }
 
     const documentId = ctx.params.documentId || ctx.params.id;

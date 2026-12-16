@@ -23,6 +23,10 @@ export function getAsiaKolkataTodayString(input: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export function isContributorRole(roleName?: string | null): boolean {
+  return roleName === 'Developer' || roleName === 'Tester';
+}
+
 export function getUserDisplayName(user?: SanitizedUser | null): string {
   if (!user) return 'Unknown User';
   return user.teamProfile?.displayName?.trim() || user.email;

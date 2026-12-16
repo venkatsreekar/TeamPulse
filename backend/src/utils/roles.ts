@@ -6,6 +6,7 @@ export const APP_ROLES = {
   ADMIN: 'Admin',
   TEAM_LEAD: 'Team Lead',
   DEVELOPER: 'Developer',
+  TESTER: 'Tester',
 } as const;
 
 export type AppRoleName = (typeof APP_ROLES)[keyof typeof APP_ROLES];
@@ -14,6 +15,7 @@ export const ALL_APP_ROLE_NAMES: readonly AppRoleName[] = [
   APP_ROLES.ADMIN,
   APP_ROLES.TEAM_LEAD,
   APP_ROLES.DEVELOPER,
+  APP_ROLES.TESTER,
 ];
 
 export interface AuthUserLike {
@@ -42,6 +44,14 @@ export function isTeamLead(user?: AuthUserLike | null): boolean {
 
 export function isDeveloper(user?: AuthUserLike | null): boolean {
   return getUserRoleName(user) === APP_ROLES.DEVELOPER;
+}
+
+export function isTester(user?: AuthUserLike | null): boolean {
+  return getUserRoleName(user) === APP_ROLES.TESTER;
+}
+
+export function isDeveloperOrTester(user?: AuthUserLike | null): boolean {
+  return isDeveloper(user) || isTester(user);
 }
 
 export function isAdminOrLead(user?: AuthUserLike | null): boolean {

@@ -3,7 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { formatCalendarDate, formatTimestamp, getUserDisplayName, getUserInitials } from '@/lib/format';
+import {
+  formatCalendarDate,
+  formatTimestamp,
+  getUserDisplayName,
+  getUserInitials,
+  isContributorRole,
+} from '@/lib/format';
 import type {
   PaginationMeta,
   SanitizedUser,
@@ -50,7 +56,7 @@ export default function TasksView({ user }: TasksViewProps) {
   const router = useRouter();
   const canManageTasks =
     user.role?.name === 'Admin' || user.role?.name === 'Team Lead';
-  const isDeveloper = user.role?.name === 'Developer';
+  const isDeveloper = isContributorRole(user.role?.name);
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>({

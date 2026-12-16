@@ -21,7 +21,36 @@ const ROLE_DEFINITIONS = [
     type: 'developer',
     description: 'Works on assigned tasks, submits daily updates, reports/resolves blockers, and shares knowledge',
   },
+  {
+    name: 'Tester',
+    type: 'tester',
+    description: 'Works on assigned tasks, submits daily updates, reports/resolves blockers, and shares knowledge',
+  },
 ] as const;
+
+const CONTRIBUTOR_PERMISSION_ACTIONS: string[] = [
+  'plugin::users-permissions.auth.callback',
+  'plugin::users-permissions.auth.logout',
+  'plugin::users-permissions.user.me',
+  'api::task.task.find',
+  'api::task.task.findOne',
+  'api::task.task.update',
+  'api::daily-update.daily-update.find',
+  'api::daily-update.daily-update.findOne',
+  'api::daily-update.daily-update.create',
+  'api::daily-update.daily-update.update',
+  'api::blocker.blocker.find',
+  'api::blocker.blocker.findOne',
+  'api::blocker.blocker.create',
+  'api::blocker.blocker.update',
+  'api::knowledge-article.knowledge-article.find',
+  'api::knowledge-article.knowledge-article.findOne',
+  'api::knowledge-article.knowledge-article.create',
+  'api::knowledge-article.knowledge-article.update',
+  'api::team-member.team-member.find',
+  'api::team-member.team-member.findOne',
+  'api::dashboard.dashboard.summary',
+];
 
 const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
   public: [
@@ -74,29 +103,8 @@ const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
     'api::team-member.team-member.findOne',
     'api::dashboard.dashboard.summary',
   ],
-  developer: [
-    'plugin::users-permissions.auth.callback',
-    'plugin::users-permissions.auth.logout',
-    'plugin::users-permissions.user.me',
-    'api::task.task.find',
-    'api::task.task.findOne',
-    'api::task.task.update',
-    'api::daily-update.daily-update.find',
-    'api::daily-update.daily-update.findOne',
-    'api::daily-update.daily-update.create',
-    'api::daily-update.daily-update.update',
-    'api::blocker.blocker.find',
-    'api::blocker.blocker.findOne',
-    'api::blocker.blocker.create',
-    'api::blocker.blocker.update',
-    'api::knowledge-article.knowledge-article.find',
-    'api::knowledge-article.knowledge-article.findOne',
-    'api::knowledge-article.knowledge-article.create',
-    'api::knowledge-article.knowledge-article.update',
-    'api::team-member.team-member.find',
-    'api::team-member.team-member.findOne',
-    'api::dashboard.dashboard.summary',
-  ],
+  developer: CONTRIBUTOR_PERMISSION_ACTIONS,
+  tester: CONTRIBUTOR_PERMISSION_ACTIONS,
 };
 
 async function ensureRolesAndPermissions(strapi: Core.Strapi) {

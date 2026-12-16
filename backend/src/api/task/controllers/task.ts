@@ -1,5 +1,5 @@
 import { errors } from '@strapi/utils';
-import { isAdminOrLead, isDeveloper, requireActiveUser } from '../../../utils/roles';
+import { isAdminOrLead, isDeveloperOrTester, requireActiveUser } from '../../../utils/roles';
 import { sanitizeTask, type TaskActiveBlockerSummary } from '../../../utils/sanitize';
 import { findUserByIdOrDocumentId, resolveActiveAssigneeId, USER_SAFE_POPULATE } from '../../../utils/users';
 import {
@@ -87,7 +87,7 @@ export default {
       filters.priority = priorityFilter;
     }
 
-    if (isDeveloper(currentUser)) {
+    if (isDeveloperOrTester(currentUser)) {
       filters.assignee = { id: currentUser.id };
     } else if (assigneeFilter !== undefined && assigneeFilter !== '') {
       const targetUser = await findUserByIdOrDocumentId(strapi, String(assigneeFilter));
@@ -153,7 +153,7 @@ export default {
       throw new NotFoundError('Task not found');
     }
 
-    if (isDeveloper(currentUser) && Number(task.assignee?.id) !== Number(currentUser.id)) {
+    if (isDeveloperOrTester(currentUser) && Number(task.assignee?.id) !== Number(currentUser.id)) {
       throw new ForbiddenError('You can only view tasks assigned to you');
     }
 
@@ -229,12 +229,12 @@ export default {
 
     const updateData: Record<string, any> = {};
 
-    if (isDeveloper(currentUser)) {
+    if (isDeveloperOrTester(currentUser)) {
       if (Number(existing.assignee?.id) !== Number(currentUser.id)) {
         throw new ForbiddenError('You can only update tasks assigned to you');
       }
 
-      assertOnlyAllowedKeys(body, ['status'], 'Developers can only update the status field');
+      assertOnlyAllowedKeys(body, ['status'], 'Developers and Testers can only update the status field');
       updateData.status = validateEnum(body.status, TASK_STATUSES, 'status');
     } else if (isAdminOrLead(currentUser)) {
       assertOnlyAllowedKeys(

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { getUserDisplayName, getUserInitials } from '@/lib/format';
+import { getUserDisplayName, getUserInitials, isContributorRole } from '@/lib/format';
 import type { SanitizedUser } from '@/types/teampulse';
 import { RoleBadge } from './Badges';
 import {
@@ -42,10 +42,9 @@ export default function AppShell({ user, children }: AppShellProps) {
   const displayName = getUserDisplayName(user);
   const initials = getUserInitials(user);
   const roleName = user.role?.name ?? 'Developer';
-  const subtitle =
-    roleName === 'Developer'
-      ? "Here's a summary of your assigned work today"
-      : "Here's what's happening with your team today";
+  const subtitle = isContributorRole(roleName)
+    ? "Here's a summary of your assigned work today"
+    : "Here's what's happening with your team today";
 
   async function handleLogout() {
     if (loggingOut) return;

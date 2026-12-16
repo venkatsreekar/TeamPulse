@@ -1,5 +1,5 @@
 import { errors } from '@strapi/utils';
-import { isAdminOrLead, isDeveloper, requireActiveUser } from '../../../utils/roles';
+import { isAdminOrLead, isDeveloperOrTester, requireActiveUser } from '../../../utils/roles';
 import { canViewBlocker, sanitizeBlocker } from '../../../utils/sanitize';
 import { findUserByIdOrDocumentId, resolveActiveAssigneeId, USER_SAFE_POPULATE } from '../../../utils/users';
 import {
@@ -63,7 +63,7 @@ async function resolveRelatedTaskId(currentUser: any, rawValue: unknown): Promis
     throw new NotFoundError('Related task not found');
   }
 
-  if (isDeveloper(currentUser) && Number(task.assignee?.id) !== Number(currentUser.id)) {
+  if (isDeveloperOrTester(currentUser) && Number(task.assignee?.id) !== Number(currentUser.id)) {
     throw new ForbiddenError('You can only link blockers to tasks assigned to you');
   }
 
@@ -124,7 +124,7 @@ export default {
       andClauses.push({ severity: severityFilter });
     }
 
-    if (isDeveloper(currentUser)) {
+    if (isDeveloperOrTester(currentUser)) {
       andClauses.push({
         $or: [
           { reportedBy: { id: currentUser.id } },
@@ -224,20 +224,20 @@ export default {
 
   async create(ctx: any) {
     const currentUser = requireActiveUser(ctx);
-    if (!isDeveloper(currentUser)) {
-      throw new ForbiddenError('Only Developers can report blockers');
+    if (!isDeveloperOrTester(currentUser)) {
+      throw new ForbiddenError('Only Developers or Testers can report blockers');
     }
 
     const body = unwrapBodyData(ctx);
 
     if (body.assignedTo !== undefined && body.assignedTo !== null && body.assignedTo !== '') {
-      throw new ForbiddenError('Developers cannot assign blockers to team members');
+      throw new ForbiddenError('Developers and Testers cannot assign blockers to team members');
     }
 
     assertOnlyAllowedKeys(
       body,
       ['title', 'description', 'severity', 'relatedTask'],
-      'Developers can only provide title, description, severity, and relatedTask when reporting a blocker'
+      'Developers and Testers can only provide title, description, severity, and relatedTask when reporting a blocker'
     );
 
     const title = requireNonEmptyString(body.title, 'title', { minLength: 2, maxLength: 200 });
@@ -295,7 +295,7 @@ export default {
 
     const updateData: Record<string, any> = {};
 
-    if (isDeveloper(currentUser)) {
+    if (isDeveloperOrTester(currentUser)) {
       if (Number(existing.assignedTo?.id) !== Number(currentUser.id)) {
         throw new ForbiddenError('You can only update or resolve blockers assigned to you');
       }
@@ -303,7 +303,7 @@ export default {
       assertOnlyAllowedKeys(
         body,
         ['status', 'resolutionNotes'],
-        'Developers can only update status and resolutionNotes on assigned blockers'
+        'Developers and Testers can only update status and resolutionNotes on assigned blockers'
       );
 
       if (body.status !== undefined) {

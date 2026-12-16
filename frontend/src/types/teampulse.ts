@@ -1,4 +1,6 @@
-export type AppRoleName = 'Admin' | 'Team Lead' | 'Developer';
+export type AppRoleName = 'Admin' | 'Team Lead' | 'Developer' | 'Tester';
+
+export const ALL_APP_ROLES: AppRoleName[] = ['Admin', 'Team Lead', 'Developer', 'Tester'];
 
 export interface TeamProfileSummary {
   documentId: string | null;

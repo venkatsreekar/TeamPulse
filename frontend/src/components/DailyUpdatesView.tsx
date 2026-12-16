@@ -9,6 +9,7 @@ import {
   getAsiaKolkataTodayString,
   getUserDisplayName,
   getUserInitials,
+  isContributorRole,
 } from '@/lib/format';
 import type {
   BlockerSeverity,
@@ -58,7 +59,7 @@ function buildStandupBlockerTitle(rawTitle: string, details: string, date: strin
 
 export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
   const router = useRouter();
-  const isDeveloper = user.role?.name === 'Developer';
+  const isDeveloper = isContributorRole(user.role?.name);
   const isTeamViewer = user.role?.name === 'Admin' || user.role?.name === 'Team Lead';
   const kolkataToday = getAsiaKolkataTodayString();
 
@@ -187,13 +188,14 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/api/team-members?role=Developer&pageSize=100', {
+        const res = await fetch('/api/team-members?pageSize=100', {
           cache: 'no-store',
         });
         if (!cancelled && res.ok) {
           const json = await res.json().catch(() => ({}));
           if (!cancelled) {
-            setMembers(Array.isArray(json.data) ? json.data : []);
+            const list = Array.isArray(json.data) ? (json.data as SanitizedUser[]) : [];
+            setMembers(list.filter((m) => isContributorRole(m.role?.name)));
           }
         }
       } catch {
@@ -599,7 +601,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
           {isTeamViewer && (
             <div className="flex items-center gap-2">
               <label htmlFor="filter-member" className="text-xs font-medium text-slate-600">
-                Developer:
+                Member:
               </label>
               <select
                 id="filter-member"
@@ -610,7 +612,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                 }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
               >
-                <option value="">All Developers</option>
+                <option value="">All Members</option>
                 {members.map((member) => (
                   <option key={member.id} value={String(member.id)}>
                     {getUserDisplayName(member)}

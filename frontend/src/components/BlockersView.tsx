@@ -3,7 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { formatTimestamp, getUserDisplayName, getUserInitials, isSafeHttpUrl } from '@/lib/format';
+import {
+  formatTimestamp,
+  getUserDisplayName,
+  getUserInitials,
+  isContributorRole,
+  isSafeHttpUrl,
+} from '@/lib/format';
 import type {
   BlockerItem,
   BlockerSeverity,
@@ -38,7 +44,7 @@ export default function BlockersView({
   initialReportForTask = '',
 }: BlockersViewProps) {
   const router = useRouter();
-  const isDeveloper = user.role?.name === 'Developer';
+  const isDeveloper = isContributorRole(user.role?.name);
   const canManageBlockers =
     user.role?.name === 'Admin' || user.role?.name === 'Team Lead';
 
