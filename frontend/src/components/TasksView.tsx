@@ -264,10 +264,7 @@ export default function TasksView({ user }: TasksViewProps) {
   function openCreateModal() {
     setFormMode('create');
     setEditingTask(null);
-    setForm({
-      ...EMPTY_FORM,
-      assigneeId: assignableMembers[0] ? String(assignableMembers[0].id) : '',
-    });
+    setForm(EMPTY_FORM);
     setFormError(null);
   }
 
@@ -1218,7 +1215,7 @@ export default function TasksView({ user }: TasksViewProps) {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, priority: e.target.value as TaskPriority }))
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
                     {TASK_PRIORITIES.map((p) => (
                       <option key={p} value={p}>
@@ -1241,7 +1238,7 @@ export default function TasksView({ user }: TasksViewProps) {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, status: e.target.value as TaskStatus }))
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
                     {TASK_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -1263,7 +1260,7 @@ export default function TasksView({ user }: TasksViewProps) {
                     type="date"
                     value={form.dueDate}
                     onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
               </div>
@@ -1378,15 +1375,17 @@ export default function TasksView({ user }: TasksViewProps) {
                   id="task-assignee"
                   value={form.assigneeId}
                   onChange={(e) => setForm((f) => ({ ...f, assigneeId: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                  className={`w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                    form.assigneeId ? 'text-slate-900' : 'text-slate-400'
+                  }`}
                 >
-                  <option value="">
+                  <option value="" disabled={formMode === 'create'} className="text-slate-400">
                     {formMode === 'edit' && editingTask?.assignee?.blocked
                       ? 'Keep current inactive assignee (or choose active)'
-                      : 'Select active team member...'}
+                      : 'Select an assignee...'}
                   </option>
                   {assignableMembers.map((member) => (
-                    <option key={member.id} value={String(member.id)}>
+                    <option key={member.id} value={String(member.id)} className="text-slate-900">
                       {getUserDisplayName(member)} ({member.role?.name})
                     </option>
                   ))}
