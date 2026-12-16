@@ -38,6 +38,19 @@
       "type": "date",
       "required": false
     },
+    "estimatedDurationMinutes": {
+      "type": "integer",
+      "required": false,
+      "min": 1
+    },
+    "assigneeNote": {
+      "type": "text",
+      "required": false
+    },
+    "assigneeNoteUpdatedAt": {
+      "type": "datetime",
+      "required": false
+    },
     "assignee": {
       "type": "relation",
       "relation": "manyToOne",

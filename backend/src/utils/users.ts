@@ -3,7 +3,7 @@ import { getAsiaKolkataDateString } from './date';
 import { APP_ROLES } from './roles';
 import { sanitizeUser } from './sanitize';
 
-const { ValidationError, NotFoundError } = errors;
+const { ValidationError, NotFoundError, ForbiddenError } = errors;
 
 const USER_UID = 'plugin::users-permissions.user';
 
@@ -47,7 +47,8 @@ export async function findUserByIdOrDocumentId(
 export async function resolveActiveAssigneeId(
   strapi: any,
   identifier: unknown,
-  fieldName = 'assignee'
+  fieldName = 'assignee',
+  allowedRoleNames?: readonly string[]
 ): Promise<number> {
   if (identifier === undefined || identifier === null || identifier === '') {
     throw new ValidationError(`${fieldName} is required`);
@@ -75,6 +76,11 @@ export async function resolveActiveAssigneeId(
   }
   if (user.blocked) {
     throw new ValidationError(`Cannot assign to inactive user (${user.email})`);
+  }
+  if (allowedRoleNames && !allowedRoleNames.includes(user.role?.name)) {
+    throw new ForbiddenError(
+      `You can only assign tasks to: ${allowedRoleNames.join(', ')}`
+    );
   }
 
   return Number(user.id);

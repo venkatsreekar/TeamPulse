@@ -68,6 +68,44 @@ export function formatTimestamp(iso?: string | null): string {
 }
 
 /**
+ * Splits a positive minute count into whole days, hours, and remaining minutes.
+ */
+export function splitDurationMinutes(totalMinutes?: number | null): {
+  days: number;
+  hours: number;
+  minutes: number;
+} {
+  if (!totalMinutes || totalMinutes <= 0 || !Number.isFinite(totalMinutes)) {
+    return { days: 0, hours: 0, minutes: 0 };
+  }
+  const rounded = Math.floor(totalMinutes);
+  const days = Math.floor(rounded / 1440);
+  const hours = Math.floor((rounded % 1440) / 60);
+  const minutes = rounded % 60;
+  return { days, hours, minutes };
+}
+
+/**
+ * Formats a minute duration cleanly (e.g. "2 days", "3 hrs", "45 mins", "1 day 3 hrs").
+ */
+export function formatDurationMinutes(totalMinutes?: number | null): string {
+  const { days, hours, minutes } = splitDurationMinutes(totalMinutes);
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hr' : 'hrs'}`);
+  if (minutes > 0) parts.push(`${minutes} ${minutes === 1 ? 'min' : 'mins'}`);
+  return parts.length > 0 ? parts.join(' ') : '—';
+}
+
+/**
+ * Checks whether a task's YYYY-MM-DD due date has passed in Asia/Kolkata while still incomplete.
+ */
+export function isTaskOverdue(dueDate?: string | null, status?: string): boolean {
+  if (!dueDate || status === 'Completed') return false;
+  return dueDate < getAsiaKolkataTodayString();
+}
+
+/**
  * Validates that a user-provided external URL uses only safe HTTP or HTTPS protocols.
  */
 export function isSafeHttpUrl(url?: string | null): boolean {

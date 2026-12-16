@@ -79,6 +79,10 @@ export function sanitizeTask(
     status: task.status,
     priority: task.priority,
     dueDate: task.dueDate ?? null,
+    estimatedDurationMinutes:
+      typeof task.estimatedDurationMinutes === 'number' ? task.estimatedDurationMinutes : null,
+    assigneeNote: task.assigneeNote ?? null,
+    assigneeNoteUpdatedAt: task.assigneeNoteUpdatedAt ?? null,
     assignee: sanitizeUser(task.assignee),
     createdBy: sanitizeUser(task.createdByUser),
     unresolvedBlockerCount: activeBlockers.length,

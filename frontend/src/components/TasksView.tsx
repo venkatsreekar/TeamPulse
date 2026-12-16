@@ -5,10 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   formatCalendarDate,
+  formatDurationMinutes,
   formatTimestamp,
   getUserDisplayName,
   getUserInitials,
   isContributorRole,
+  isTaskOverdue,
+  splitDurationMinutes,
 } from '@/lib/format';
 import type {
   PaginationMeta,
@@ -34,12 +37,24 @@ interface TasksViewProps {
 const TASK_STATUSES: TaskStatus[] = ['To Do', 'In Progress', 'Review', 'Completed'];
 const TASK_PRIORITIES: TaskPriority[] = ['Low', 'Medium', 'High'];
 
+const DURATION_PRESETS = [
+  { label: '15m', minutes: 15 },
+  { label: '30m', minutes: 30 },
+  { label: '1h', minutes: 60 },
+  { label: '3h', minutes: 180 },
+  { label: '1d', minutes: 1440 },
+  { label: '2d', minutes: 2880 },
+] as const;
+
 interface TaskFormState {
   title: string;
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
+  durationDays: string;
+  durationHours: string;
+  durationMinutes: string;
   assigneeId: string;
 }
 
@@ -49,13 +64,17 @@ const EMPTY_FORM: TaskFormState = {
   status: 'To Do',
   priority: 'Medium',
   dueDate: '',
+  durationDays: '',
+  durationHours: '',
+  durationMinutes: '',
   assigneeId: '',
 };
 
 export default function TasksView({ user }: TasksViewProps) {
   const router = useRouter();
-  const canManageTasks =
-    user.role?.name === 'Admin' || user.role?.name === 'Team Lead';
+  const isAdmin = user.role?.name === 'Admin';
+  const isTeamLead = user.role?.name === 'Team Lead';
+  const canManageTasks = isAdmin || isTeamLead;
   const isDeveloper = isContributorRole(user.role?.name);
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -84,11 +103,42 @@ export default function TasksView({ user }: TasksViewProps) {
 
   // Modals
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit' | null>(null);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [form, setForm] = useState<TaskFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const assignableMembers = isAdmin
+    ? activeMembers
+    : activeMembers.filter((member) => isContributorRole(member.role?.name));
+
+  function canEditTaskDetails(task: TaskItem): boolean {
+    if (isAdmin) return true;
+    if (isTeamLead) {
+      return isContributorRole(task.assignee?.role?.name);
+    }
+    return false;
+  }
+
+  function canUpdateTaskProgress(task: TaskItem): boolean {
+    const isAssignedToMe = Number(task.assignee?.id) === Number(user.id);
+    if (!isAssignedToMe) return false;
+    return isDeveloper || isTeamLead;
+  }
+
+  function canWriteAssigneeNote(task: TaskItem): boolean {
+    return Number(task.assignee?.id) === Number(user.id);
+  }
+
+  function openTaskDetail(task: TaskItem) {
+    setSelectedTask(task);
+    setNoteDraft(task.assigneeNote ?? '');
+    setNoteError(null);
+  }
 
   const buildTaskQuery = useCallback(() => {
     const params = new URLSearchParams();
@@ -216,12 +266,13 @@ export default function TasksView({ user }: TasksViewProps) {
     setEditingTask(null);
     setForm({
       ...EMPTY_FORM,
-      assigneeId: activeMembers[0] ? String(activeMembers[0].id) : '',
+      assigneeId: assignableMembers[0] ? String(assignableMembers[0].id) : '',
     });
     setFormError(null);
   }
 
   function openEditModal(task: TaskItem) {
+    const split = splitDurationMinutes(task.estimatedDurationMinutes);
     setFormMode('edit');
     setEditingTask(task);
     setForm({
@@ -230,9 +281,52 @@ export default function TasksView({ user }: TasksViewProps) {
       status: task.status,
       priority: task.priority,
       dueDate: task.dueDate ?? '',
+      durationDays: split.days > 0 ? String(split.days) : '',
+      durationHours: split.hours > 0 ? String(split.hours) : '',
+      durationMinutes: split.minutes > 0 ? String(split.minutes) : '',
       assigneeId: task.assignee && !task.assignee.blocked ? String(task.assignee.id) : '',
     });
     setFormError(null);
+  }
+
+  function applyDurationPreset(totalMinutes: number) {
+    const split = splitDurationMinutes(totalMinutes);
+    setForm((f) => ({
+      ...f,
+      durationDays: split.days > 0 ? String(split.days) : '',
+      durationHours: split.hours > 0 ? String(split.hours) : '',
+      durationMinutes: split.minutes > 0 ? String(split.minutes) : '',
+    }));
+  }
+
+  function computeFormDurationMinutes(): { value: number | null; error: string | null } {
+    const rawDays = form.durationDays.trim();
+    const rawHours = form.durationHours.trim();
+    const rawMins = form.durationMinutes.trim();
+    if (!rawDays && !rawHours && !rawMins) {
+      return { value: null, error: null };
+    }
+    const days = rawDays ? Number(rawDays) : 0;
+    const hours = rawHours ? Number(rawHours) : 0;
+    const mins = rawMins ? Number(rawMins) : 0;
+    if (
+      !Number.isInteger(days) ||
+      !Number.isInteger(hours) ||
+      !Number.isInteger(mins) ||
+      days < 0 ||
+      hours < 0 ||
+      mins < 0
+    ) {
+      return { value: null, error: 'Duration days, hours, and minutes must be whole numbers.' };
+    }
+    const total = days * 1440 + hours * 60 + mins;
+    if (total === 0) {
+      return { value: null, error: null };
+    }
+    if (total > 525600) {
+      return { value: null, error: 'Estimated duration cannot exceed 365 days.' };
+    }
+    return { value: total, error: null };
   }
 
   function closeFormModal() {
@@ -262,6 +356,12 @@ export default function TasksView({ user }: TasksViewProps) {
       return;
     }
 
+    const durationParsed = computeFormDurationMinutes();
+    if (durationParsed.error) {
+      setFormError(durationParsed.error);
+      return;
+    }
+
     const editingInactiveAssignee =
       formMode === 'edit' && Boolean(editingTask?.assignee?.blocked);
 
@@ -271,6 +371,7 @@ export default function TasksView({ user }: TasksViewProps) {
       status: form.status,
       priority: form.priority,
       dueDate: form.dueDate ? form.dueDate : null,
+      estimatedDurationMinutes: durationParsed.value,
     };
 
     if (formMode === 'create') {
@@ -360,6 +461,50 @@ export default function TasksView({ user }: TasksViewProps) {
       setError('Unable to reach server while updating task status.');
     } finally {
       setUpdatingStatusId(null);
+    }
+  }
+
+  async function handleSaveAssigneeNote(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedTask) return;
+    setNoteError(null);
+    setNoteSaving(true);
+
+    try {
+      const normalizedNote = noteDraft.trim();
+      const res = await fetch(`/api/tasks/${encodeURIComponent(selectedTask.documentId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: { assigneeNote: normalizedNote || null } }),
+      });
+
+      if (res.status === 401) {
+        router.replace('/login');
+        router.refresh();
+        return;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNoteError(json.error || 'Failed to save task note.');
+        return;
+      }
+
+      const updatedTask = json.data as TaskItem;
+      setTasks((prev) =>
+        prev.map((item) => (item.documentId === updatedTask.documentId ? updatedTask : item))
+      );
+      setSelectedTask(updatedTask);
+      setNoteDraft(updatedTask.assigneeNote ?? '');
+      setFeedback(
+        updatedTask.assigneeNote
+          ? `Saved note on "${updatedTask.title}".`
+          : `Cleared note on "${updatedTask.title}".`
+      );
+    } catch {
+      setNoteError('Unable to reach server while saving task note.');
+    } finally {
+      setNoteSaving(false);
     }
   }
 
@@ -553,7 +698,7 @@ export default function TasksView({ user }: TasksViewProps) {
                     <th className="px-5 py-3.5">Task</th>
                     <th className="px-4 py-3.5">Priority</th>
                     <th className="px-4 py-3.5">Status</th>
-                    <th className="px-4 py-3.5">Due Date</th>
+                    <th className="px-4 py-3.5">Due / Est. Time</th>
                     <th className="px-4 py-3.5">Assignee</th>
                     <th className="px-4 py-3.5">Created By</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
@@ -562,18 +707,27 @@ export default function TasksView({ user }: TasksViewProps) {
                 <tbody className="divide-y divide-slate-100">
                   {tasks.map((task) => {
                     const isUpdating = updatingStatusId === task.documentId;
+                    const canProgress = canUpdateTaskProgress(task);
+                    const canEdit = canEditTaskDetails(task);
+                    const canNote = canWriteAssigneeNote(task);
+                    const overdue = isTaskOverdue(task.dueDate, task.status);
                     return (
                       <tr key={task.documentId} className="hover:bg-slate-50/60">
                         <td className="px-5 py-4 max-w-xs">
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => setSelectedTask(task)}
+                              onClick={() => openTaskDetail(task)}
                               className="text-left font-semibold text-slate-900 hover:text-blue-600"
                             >
                               {task.title}
                             </button>
                             <BlockedTaskBadge count={task.unresolvedBlockerCount ?? 0} />
+                            {task.assigneeNote && (
+                              <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                                Note
+                              </span>
+                            )}
                           </div>
                           <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                             {task.description}
@@ -583,7 +737,7 @@ export default function TasksView({ user }: TasksViewProps) {
                           <TaskPriorityBadge priority={task.priority} />
                         </td>
                         <td className="px-4 py-4">
-                          {isDeveloper ? (
+                          {canProgress ? (
                             <select
                               aria-label={`Status for ${task.title}`}
                               value={task.status}
@@ -604,7 +758,15 @@ export default function TasksView({ user }: TasksViewProps) {
                           )}
                         </td>
                         <td className="px-4 py-4 whitespace-nowrap text-xs text-slate-600">
-                          {formatCalendarDate(task.dueDate)}
+                          <div className={overdue ? 'font-medium text-rose-600' : ''}>
+                            {formatCalendarDate(task.dueDate)}
+                            {overdue ? ' (Overdue)' : ''}
+                          </div>
+                          {task.estimatedDurationMinutes ? (
+                            <div className="mt-0.5 text-[11px] text-slate-400">
+                              Est: {formatDurationMinutes(task.estimatedDurationMinutes)}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="px-4 py-4">
                           {task.assignee ? (
@@ -633,12 +795,12 @@ export default function TasksView({ user }: TasksViewProps) {
                           <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => setSelectedTask(task)}
+                              onClick={() => openTaskDetail(task)}
                               className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             >
-                              View
+                              {canNote ? 'View / Note' : 'View'}
                             </button>
-                            {canManageTasks && (
+                            {canEdit && (
                               <button
                                 type="button"
                                 onClick={() => openEditModal(task)}
@@ -660,18 +822,27 @@ export default function TasksView({ user }: TasksViewProps) {
             <div className="divide-y divide-slate-100 md:hidden">
               {tasks.map((task) => {
                 const isUpdating = updatingStatusId === task.documentId;
+                const canProgress = canUpdateTaskProgress(task);
+                const canEdit = canEditTaskDetails(task);
+                const canNote = canWriteAssigneeNote(task);
+                const overdue = isTaskOverdue(task.dueDate, task.status);
                 return (
                   <div key={task.documentId} className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setSelectedTask(task)}
+                          onClick={() => openTaskDetail(task)}
                           className="text-left text-sm font-semibold text-slate-900 hover:text-blue-600"
                         >
                           {task.title}
                         </button>
                         <BlockedTaskBadge count={task.unresolvedBlockerCount ?? 0} />
+                        {task.assigneeNote && (
+                          <span className="inline-flex items-center rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                            Note
+                          </span>
+                        )}
                       </div>
                       <TaskPriorityBadge priority={task.priority} />
                     </div>
@@ -681,10 +852,18 @@ export default function TasksView({ user }: TasksViewProps) {
                         <span>Assignee: {getUserDisplayName(task.assignee)}</span>
                         {task.assignee?.blocked && <InactiveBadge />}
                       </div>
-                      <span className="text-slate-500">Due: {formatCalendarDate(task.dueDate)}</span>
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <span className={overdue ? 'font-medium text-rose-600' : ''}>
+                          Due: {formatCalendarDate(task.dueDate)}
+                          {overdue ? ' (Overdue)' : ''}
+                        </span>
+                        {task.estimatedDurationMinutes ? (
+                          <span>• Est: {formatDurationMinutes(task.estimatedDurationMinutes)}</span>
+                        ) : null}
+                      </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      {isDeveloper ? (
+                      {canProgress ? (
                         <select
                           aria-label={`Status for ${task.title}`}
                           value={task.status}
@@ -706,12 +885,12 @@ export default function TasksView({ user }: TasksViewProps) {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setSelectedTask(task)}
+                          onClick={() => openTaskDetail(task)}
                           className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700"
                         >
-                          View
+                          {canNote ? 'View / Note' : 'View'}
                         </button>
-                        {canManageTasks && (
+                        {canEdit && (
                           <button
                             type="button"
                             onClick={() => openEditModal(task)}
@@ -805,6 +984,15 @@ export default function TasksView({ user }: TasksViewProps) {
                 <dt className="font-medium text-slate-400">Due Date</dt>
                 <dd className="mt-0.5 font-medium text-slate-800">
                   {formatCalendarDate(selectedTask.dueDate)}
+                  {isTaskOverdue(selectedTask.dueDate, selectedTask.status) && (
+                    <span className="ml-1.5 text-rose-600">(Overdue)</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-medium text-slate-400">Estimated Duration</dt>
+                <dd className="mt-0.5 font-medium text-slate-800">
+                  {formatDurationMinutes(selectedTask.estimatedDurationMinutes)}
                 </dd>
               </div>
               <div>
@@ -815,7 +1003,7 @@ export default function TasksView({ user }: TasksViewProps) {
               </div>
             </dl>
 
-            {isDeveloper && (
+            {canUpdateTaskProgress(selectedTask) && (
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <label
                   htmlFor="detail-status"
@@ -838,6 +1026,56 @@ export default function TasksView({ user }: TasksViewProps) {
                     </option>
                   ))}
                 </select>
+              </div>
+            )}
+
+            {(canWriteAssigneeNote(selectedTask) || selectedTask.assigneeNote) && (
+              <div className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-amber-900">
+                    Assignee Note (Time Estimate / Help Needed / Delay Reason)
+                  </p>
+                  {selectedTask.assigneeNoteUpdatedAt && (
+                    <span className="text-[11px] text-amber-700">
+                      Updated {formatTimestamp(selectedTask.assigneeNoteUpdatedAt)}
+                    </span>
+                  )}
+                </div>
+
+                {canWriteAssigneeNote(selectedTask) ? (
+                  <form onSubmit={handleSaveAssigneeNote} className="mt-2.5 space-y-2.5">
+                    {isTaskOverdue(selectedTask.dueDate, selectedTask.status) && (
+                      <p className="text-[11px] font-medium text-rose-700">
+                        This task is past its due date — let your lead know why it is not completed yet or what help is needed.
+                      </p>
+                    )}
+                    {noteError && (
+                      <p role="alert" className="text-xs font-medium text-rose-700">
+                        {noteError}
+                      </p>
+                    )}
+                    <textarea
+                      rows={3}
+                      value={noteDraft}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                      placeholder="e.g. Needs 2 extra hours and backend API help, or explain why it couldn't be completed on time..."
+                      className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={noteSaving}
+                        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                      >
+                        {noteSaving ? 'Saving...' : 'Save Note'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="mt-2 whitespace-pre-wrap text-xs text-slate-800">
+                    {selectedTask.assigneeNote}
+                  </p>
+                )}
               </div>
             )}
 
@@ -880,7 +1118,7 @@ export default function TasksView({ user }: TasksViewProps) {
                   Report Blocker for This Task
                 </Link>
               )}
-              {canManageTasks && (
+              {canEditTaskDetails(selectedTask) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1031,11 +1269,104 @@ export default function TasksView({ user }: TasksViewProps) {
               </div>
 
               <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="block text-xs font-semibold text-slate-700">
+                    Estimated Duration (Optional)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {DURATION_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => applyDurationPreset(preset.minutes)}
+                        className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                    {(form.durationDays || form.durationHours || form.durationMinutes) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((f) => ({
+                            ...f,
+                            durationDays: '',
+                            durationHours: '',
+                            durationMinutes: '',
+                          }))
+                        }
+                        className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label htmlFor="task-duration-days" className="mb-1 block text-[11px] text-slate-500">
+                      Days
+                    </label>
+                    <input
+                      id="task-duration-days"
+                      type="number"
+                      min={0}
+                      max={365}
+                      value={form.durationDays}
+                      onChange={(e) => setForm((f) => ({ ...f, durationDays: e.target.value }))}
+                      placeholder="0"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="task-duration-hours" className="mb-1 block text-[11px] text-slate-500">
+                      Hours
+                    </label>
+                    <input
+                      id="task-duration-hours"
+                      type="number"
+                      min={0}
+                      max={23}
+                      value={form.durationHours}
+                      onChange={(e) => setForm((f) => ({ ...f, durationHours: e.target.value }))}
+                      placeholder="0"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="task-duration-mins" className="mb-1 block text-[11px] text-slate-500">
+                      Minutes
+                    </label>
+                    <input
+                      id="task-duration-mins"
+                      type="number"
+                      min={0}
+                      max={59}
+                      value={form.durationMinutes}
+                      onChange={(e) => setForm((f) => ({ ...f, durationMinutes: e.target.value }))}
+                      placeholder="0"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                {(() => {
+                  const preview = computeFormDurationMinutes();
+                  return preview.value ? (
+                    <p className="mt-1.5 text-[11px] font-medium text-blue-700">
+                      Total estimated time: {formatDurationMinutes(preview.value)}
+                    </p>
+                  ) : null;
+                })()}
+              </div>
+
+              <div>
                 <label
                   htmlFor="task-assignee"
                   className="mb-1 block text-xs font-semibold text-slate-700"
                 >
-                  Assignee (Active Members Only) *
+                  {isTeamLead
+                    ? 'Assignee (Active Developers & Testers Only) *'
+                    : 'Assignee (Active Members Only) *'}
                 </label>
                 {formMode === 'edit' && editingTask?.assignee?.blocked && (
                   <p className="mb-1.5 text-[11px] text-amber-700">
@@ -1054,7 +1385,7 @@ export default function TasksView({ user }: TasksViewProps) {
                       ? 'Keep current inactive assignee (or choose active)'
                       : 'Select active team member...'}
                   </option>
-                  {activeMembers.map((member) => (
+                  {assignableMembers.map((member) => (
                     <option key={member.id} value={String(member.id)}>
                       {getUserDisplayName(member)} ({member.role?.name})
                     </option>

@@ -1,9 +1,18 @@
 import { errors } from '@strapi/utils';
-import { isAdminOrLead, isDeveloperOrTester, requireActiveUser } from '../../../utils/roles';
+import {
+  ALL_APP_ROLE_NAMES,
+  APP_ROLES,
+  isAdmin,
+  isAdminOrLead,
+  isDeveloperOrTester,
+  isTeamLead,
+  requireActiveUser,
+} from '../../../utils/roles';
 import { sanitizeTask, type TaskActiveBlockerSummary } from '../../../utils/sanitize';
 import { findUserByIdOrDocumentId, resolveActiveAssigneeId, USER_SAFE_POPULATE } from '../../../utils/users';
 import {
   assertOnlyAllowedKeys,
+  optionalNullableString,
   parsePagination,
   requireNonEmptyString,
   unwrapBodyData,
@@ -17,6 +26,24 @@ const TASK_UID = 'api::task.task';
 const BLOCKER_UID = 'api::blocker.blocker';
 const TASK_STATUSES = ['To Do', 'In Progress', 'Review', 'Completed'] as const;
 const TASK_PRIORITIES = ['Low', 'Medium', 'High'] as const;
+const CONTRIBUTOR_ASSIGNABLE_ROLES = [APP_ROLES.DEVELOPER, APP_ROLES.TESTER] as const;
+const MAX_DURATION_MINUTES = 525600; // 365 days
+
+function validateEstimatedDurationMinutes(value: unknown): number | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null || value === '') {
+    return null;
+  }
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_DURATION_MINUTES) {
+    throw new ValidationError(
+      `estimatedDurationMinutes must be an integer between 1 and ${MAX_DURATION_MINUTES}`
+    );
+  }
+  return parsed;
+}
 
 const TASK_POPULATE = {
   assignee: { populate: USER_SAFE_POPULATE },
@@ -175,7 +202,15 @@ export default {
     const body = unwrapBodyData(ctx);
     assertOnlyAllowedKeys(
       body,
-      ['title', 'description', 'status', 'priority', 'dueDate', 'assignee'],
+      [
+        'title',
+        'description',
+        'status',
+        'priority',
+        'dueDate',
+        'estimatedDurationMinutes',
+        'assignee',
+      ],
       'Invalid or unauthorized task fields'
     );
 
@@ -188,7 +223,16 @@ export default {
         ? validateEnum(body.priority, TASK_PRIORITIES, 'priority')
         : 'Medium';
     const dueDate = validateOptionalDate(body.dueDate, 'dueDate');
-    const assigneeId = await resolveActiveAssigneeId(strapi, body.assignee, 'assignee');
+    const estimatedDurationMinutes = validateEstimatedDurationMinutes(body.estimatedDurationMinutes);
+    const allowedRoles = isTeamLead(currentUser)
+      ? CONTRIBUTOR_ASSIGNABLE_ROLES
+      : ALL_APP_ROLE_NAMES;
+    const assigneeId = await resolveActiveAssigneeId(
+      strapi,
+      body.assignee,
+      'assignee',
+      allowedRoles
+    );
 
     const created = await strapi.documents(TASK_UID).create({
       data: {
@@ -197,6 +241,7 @@ export default {
         status,
         priority,
         dueDate: dueDate ?? null,
+        estimatedDurationMinutes: estimatedDurationMinutes ?? null,
         assignee: assigneeId,
         createdByUser: currentUser.id,
       },
@@ -228,20 +273,66 @@ export default {
     }
 
     const updateData: Record<string, any> = {};
+    const isAssignedToCurrentUser = Number(existing.assignee?.id) === Number(currentUser.id);
+    const isAssigneeProgressOnly =
+      isDeveloperOrTester(currentUser) || (isTeamLead(currentUser) && isAssignedToCurrentUser);
 
-    if (isDeveloperOrTester(currentUser)) {
-      if (Number(existing.assignee?.id) !== Number(currentUser.id)) {
+    if (isAssigneeProgressOnly) {
+      if (!isAssignedToCurrentUser) {
         throw new ForbiddenError('You can only update tasks assigned to you');
       }
 
-      assertOnlyAllowedKeys(body, ['status'], 'Developers and Testers can only update the status field');
-      updateData.status = validateEnum(body.status, TASK_STATUSES, 'status');
-    } else if (isAdminOrLead(currentUser)) {
       assertOnlyAllowedKeys(
         body,
-        ['title', 'description', 'status', 'priority', 'dueDate', 'assignee'],
-        'Invalid or immutable task fields'
+        ['status', 'assigneeNote'],
+        'You can only update status and assigneeNote on tasks assigned to you'
       );
+
+      if (body.status !== undefined) {
+        updateData.status = validateEnum(body.status, TASK_STATUSES, 'status');
+      }
+      if (body.assigneeNote !== undefined) {
+        const note = optionalNullableString(body.assigneeNote, 'assigneeNote', { maxLength: 2000 });
+        updateData.assigneeNote = note ?? null;
+        updateData.assigneeNoteUpdatedAt = note ? new Date().toISOString() : null;
+      }
+    } else if (isAdmin(currentUser) || isTeamLead(currentUser)) {
+      if (isTeamLead(currentUser)) {
+        const existingAssigneeRole = existing.assignee?.role?.name ?? '';
+        if (
+          !CONTRIBUTOR_ASSIGNABLE_ROLES.includes(
+            existingAssigneeRole as (typeof CONTRIBUTOR_ASSIGNABLE_ROLES)[number]
+          )
+        ) {
+          throw new ForbiddenError(
+            'Team Leads can only edit tasks assigned to Developers and Testers'
+          );
+        }
+      }
+
+      const allowedManagerKeys =
+        isAdmin(currentUser) && isAssignedToCurrentUser
+          ? [
+              'title',
+              'description',
+              'status',
+              'priority',
+              'dueDate',
+              'estimatedDurationMinutes',
+              'assignee',
+              'assigneeNote',
+            ]
+          : [
+              'title',
+              'description',
+              'status',
+              'priority',
+              'dueDate',
+              'estimatedDurationMinutes',
+              'assignee',
+            ];
+
+      assertOnlyAllowedKeys(body, allowedManagerKeys, 'Invalid or immutable task fields');
 
       if (body.title !== undefined) {
         updateData.title = requireNonEmptyString(body.title, 'title', {
@@ -263,8 +354,26 @@ export default {
       if (body.dueDate !== undefined) {
         updateData.dueDate = validateOptionalDate(body.dueDate, 'dueDate');
       }
+      if (body.estimatedDurationMinutes !== undefined) {
+        updateData.estimatedDurationMinutes = validateEstimatedDurationMinutes(
+          body.estimatedDurationMinutes
+        );
+      }
       if (body.assignee !== undefined) {
-        updateData.assignee = await resolveActiveAssigneeId(strapi, body.assignee, 'assignee');
+        const allowedRoles = isTeamLead(currentUser)
+          ? CONTRIBUTOR_ASSIGNABLE_ROLES
+          : ALL_APP_ROLE_NAMES;
+        updateData.assignee = await resolveActiveAssigneeId(
+          strapi,
+          body.assignee,
+          'assignee',
+          allowedRoles
+        );
+      }
+      if (body.assigneeNote !== undefined) {
+        const note = optionalNullableString(body.assigneeNote, 'assigneeNote', { maxLength: 2000 });
+        updateData.assigneeNote = note ?? null;
+        updateData.assigneeNoteUpdatedAt = note ? new Date().toISOString() : null;
       }
     } else {
       throw new ForbiddenError('Insufficient permissions');

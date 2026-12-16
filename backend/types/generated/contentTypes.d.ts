@@ -648,6 +648,8 @@ export interface ApiTaskTask extends Struct.CollectionTypeSchema {
       'manyToOne',
       'plugin::users-permissions.user'
     >;
+    assigneeNote: Schema.Attribute.Text;
+    assigneeNoteUpdatedAt: Schema.Attribute.DateTime;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -657,6 +659,7 @@ export interface ApiTaskTask extends Struct.CollectionTypeSchema {
     >;
     description: Schema.Attribute.Text & Schema.Attribute.Required;
     dueDate: Schema.Attribute.Date;
+    estimatedDurationMinutes: Schema.Attribute.Integer;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::task.task'> &
       Schema.Attribute.Private;

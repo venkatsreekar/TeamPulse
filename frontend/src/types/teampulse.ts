@@ -40,6 +40,9 @@ export interface TaskItem {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string | null;
+  estimatedDurationMinutes?: number | null;
+  assigneeNote?: string | null;
+  assigneeNoteUpdatedAt?: string | null;
   assignee: SanitizedUser | null;
   createdBy: SanitizedUser | null;
   unresolvedBlockerCount?: number;
