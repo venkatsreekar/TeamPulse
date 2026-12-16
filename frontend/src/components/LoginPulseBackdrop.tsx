@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 
 interface LoginPulseBackdropProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -9,10 +9,10 @@ interface LoginPulseBackdropProps {
 const LINE_COUNT = 32;
 
 /**
- * Renders a smooth, continuous silk ribbon of layered cyan-to-navy wave lines
- * across the /login background, with subtle cursor reactivity and zero React re-renders.
+ * Renders a silky, continuous 60fps silk ribbon of layered cyan-to-navy wave lines
+ * across the /login background with precomputed per-column waves and zero per-frame allocations.
  */
-export default function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropProps) {
+function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -29,6 +29,29 @@ export default function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropP
     let width = container.clientWidth || window.innerWidth;
     let height = container.clientHeight || window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let cachedGradient: CanvasGradient | null = null;
+    let cols = 0;
+    let xs = new Float32Array(0);
+    let nxs = new Float32Array(0);
+    let primaryWaves = new Float32Array(0);
+    let spreadScales = new Float32Array(0);
+    let cursorOffsets = new Float32Array(0);
+
+    const buildColumnBuffers = () => {
+      const targetCols = Math.max(48, Math.min(130, Math.round(width / 10)));
+      cols = targetCols + 1;
+      xs = new Float32Array(cols);
+      nxs = new Float32Array(cols);
+      primaryWaves = new Float32Array(cols);
+      spreadScales = new Float32Array(cols);
+      cursorOffsets = new Float32Array(cols);
+
+      for (let c = 0; c < cols; c++) {
+        const nx = c / targetCols;
+        nxs[c] = nx;
+        xs[c] = nx * width;
+      }
+    };
 
     const resize = () => {
       width = container.clientWidth || window.innerWidth;
@@ -37,6 +60,14 @@ export default function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropP
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const gradient = ctx.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, '#38BDF8');
+      gradient.addColorStop(0.45, '#2563EB');
+      gradient.addColorStop(1, '#1E3A8A');
+      cachedGradient = gradient;
+
+      buildColumnBuffers();
     };
 
     resize();
@@ -48,68 +79,85 @@ export default function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropP
     let targetActive = 0;
     let active = 0;
     let phase = 0;
+    let smoothDt = 1 / 60;
     let lastTime = performance.now();
     let rafId: number | null = null;
 
     const drawFrame = (currentPhase: number) => {
-      ctx.clearRect(0, 0, width, height);
+      if (!cachedGradient || cols < 2) return;
 
-      const gradient = ctx.createLinearGradient(0, 0, width, 0);
-      gradient.addColorStop(0, '#38BDF8');
-      gradient.addColorStop(0.45, '#2563EB');
-      gradient.addColorStop(1, '#1E3A8A');
+      ctx.clearRect(0, 0, width, height);
+      ctx.strokeStyle = cachedGradient;
 
       const baseY = height * 0.61;
-      const stepX = Math.max(4, Math.round(width / 180));
+      const primaryAmp = height * 0.11;
+      const spreadAmp = height * 0.24;
+      const twistAmp = height * 0.032;
+      const hasCursorGlow = active > 0.004;
+      const cursorPull = hasCursorGlow
+        ? Math.max(-1, Math.min(1, (cursorY - baseY) / Math.max(height * 0.35, 1))) *
+          active *
+          (height * 0.045)
+        : 0;
+
+      // Precompute shared column terms once per frame instead of 32x per column
+      for (let c = 0; c < cols; c++) {
+        const nx = nxs[c];
+        primaryWaves[c] =
+          Math.sin(nx * Math.PI * 2.1 - currentPhase * 0.55 + 0.45) * primaryAmp;
+
+        const fanEnvelope =
+          0.54 + 0.46 * Math.sin(nx * Math.PI * 2.35 - currentPhase * 0.42 + 1.15);
+        spreadScales[c] = spreadAmp * fanEnvelope;
+
+        if (hasCursorGlow) {
+          const dx = xs[c] - cursorX;
+          cursorOffsets[c] = Math.exp(-(dx * dx) / (2 * 170 * 170)) * cursorPull;
+        } else {
+          cursorOffsets[c] = 0;
+        }
+      }
 
       for (let i = 0; i < LINE_COUNT; i++) {
         const t = i / (LINE_COUNT - 1);
         const alpha = 0.68 * Math.pow(1 - t * 0.94, 1.55);
         if (alpha < 0.01) continue;
 
+        const tMinus = t - 0.14;
+        const twistScale = twistAmp * (0.35 + t);
+        const twistPhase = -currentPhase * 0.52 + t * 1.45;
+        const cursorFactor = 1 - t * 0.45;
+
         ctx.beginPath();
-        ctx.strokeStyle = gradient;
         ctx.globalAlpha = alpha;
         ctx.lineWidth = t < 0.25 ? 1.05 : 0.85;
 
-        for (let x = 0; x <= width + stepX; x += stepX) {
-          const clampedX = Math.min(x, width);
-          const nx = clampedX / Math.max(width, 1);
+        let prevX = xs[0];
+        let prevY =
+          baseY +
+          primaryWaves[0] +
+          tMinus * spreadScales[0] +
+          Math.sin(nxs[0] * Math.PI * 2.75 + twistPhase) * twistScale +
+          cursorOffsets[0] * cursorFactor;
+        ctx.moveTo(prevX, prevY);
 
-          // Main sweeping S-curve crest & trough matching the silk wave ribbon
-          const primaryWave =
-            Math.sin(nx * Math.PI * 2.1 - currentPhase * 0.55 + 0.45) * (height * 0.115);
+        for (let c = 1; c < cols; c++) {
+          const x = xs[c];
+          const y =
+            baseY +
+            primaryWaves[c] +
+            tMinus * spreadScales[c] +
+            Math.sin(nxs[c] * Math.PI * 2.75 + twistPhase) * twistScale +
+            cursorOffsets[c] * cursorFactor;
 
-          // Pinch-and-fan envelope creating the organic crossing ribbon depth
-          const fanEnvelope =
-            0.52 + 0.48 * Math.sin(nx * Math.PI * 2.4 + currentPhase * 0.35 + 1.15);
-          const spreadOffset = (t - 0.14) * (height * 0.25) * fanEnvelope;
-
-          // Subtle phase twist across lines for smooth 3D silk overlap
-          const twistWave =
-            Math.sin(nx * Math.PI * 2.75 - currentPhase * 0.5 + t * 1.45) *
-            (height * 0.036) *
-            (0.35 + t);
-
-          // Gentle cursor swell when hovering over the background
-          let cursorOffset = 0;
-          if (active > 0.005) {
-            const dx = clampedX - cursorX;
-            const sigma = 170;
-            const gaussian = Math.exp(-(dx * dx) / (2 * sigma * sigma));
-            const pull = Math.max(-1, Math.min(1, (cursorY - baseY) / (height * 0.35)));
-            cursorOffset = gaussian * active * pull * (height * 0.045) * (1 - t * 0.45);
-          }
-
-          const y = baseY + primaryWave + spreadOffset + twistWave + cursorOffset;
-
-          if (x === 0) {
-            ctx.moveTo(clampedX, y);
-          } else {
-            ctx.lineTo(clampedX, y);
-          }
+          const midX = (prevX + x) * 0.5;
+          const midY = (prevY + y) * 0.5;
+          ctx.quadraticCurveTo(prevX, prevY, midX, midY);
+          prevX = x;
+          prevY = y;
         }
 
+        ctx.lineTo(prevX, prevY);
         ctx.stroke();
       }
 
@@ -120,10 +168,11 @@ export default function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropP
       drawFrame(0);
     } else {
       const renderLoop = (now: number) => {
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        const rawDt = Math.max(0.001, Math.min(0.033, (now - lastTime) / 1000));
         lastTime = now;
+        smoothDt += (rawDt - smoothDt) * 0.2;
 
-        phase += dt * 0.75;
+        phase += smoothDt * 0.72;
         cursorX += (targetCursorX - cursorX) * 0.1;
         cursorY += (targetCursorY - cursorY) * 0.1;
         active += (targetActive - active) * 0.08;
@@ -149,9 +198,7 @@ export default function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropP
 
     const resizeObserver = new ResizeObserver(() => {
       resize();
-      if (prefersReducedMotion) {
-        drawFrame(0);
-      }
+      drawFrame(phase);
     });
     resizeObserver.observe(container);
 
@@ -179,3 +226,5 @@ export default function LoginPulseBackdrop({ containerRef }: LoginPulseBackdropP
     </div>
   );
 }
+
+export default memo(LoginPulseBackdrop);
