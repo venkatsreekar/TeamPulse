@@ -311,7 +311,7 @@ export default function TeamView({ user }: TeamViewProps) {
             type="button"
             onClick={loadMembers}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="tp-btn-secondary gap-1.5 px-3.5 py-2 text-xs font-semibold"
           >
             <RefreshIcon className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -325,7 +325,7 @@ export default function TeamView({ user }: TeamViewProps) {
                 setCreateError(null);
                 setCreateOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+              className="tp-btn-primary gap-1.5 px-4 py-2 text-xs"
             >
               <PlusIcon className="h-4 w-4" />
               Add Team Member
@@ -335,7 +335,7 @@ export default function TeamView({ user }: TeamViewProps) {
       </div>
 
       {feedback && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="tp-alert-success flex items-center justify-between px-4 py-3">
           <span>{feedback}</span>
           <button
             type="button"
@@ -350,7 +350,7 @@ export default function TeamView({ user }: TeamViewProps) {
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="tp-alert-error flex items-center justify-between px-4 py-3"
         >
           <span>{error}</span>
           <button
@@ -364,7 +364,7 @@ export default function TeamView({ user }: TeamViewProps) {
       )}
 
       {/* Filter Bar */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+      <div className="tp-glass-panel p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <form
             onSubmit={(e) => {
@@ -381,12 +381,12 @@ export default function TeamView({ user }: TeamViewProps) {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search by name, email, designation, or department..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="tp-input py-2 pl-9 pr-3"
               />
             </div>
             <button
               type="submit"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="tp-btn-secondary px-3.5 py-2 text-xs font-semibold"
             >
               Search
             </button>
@@ -400,7 +400,7 @@ export default function TeamView({ user }: TeamViewProps) {
                 setRoleFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+              className="tp-select px-3 py-2 text-xs font-medium text-slate-700"
             >
               <option value="">All Roles</option>
               {APP_ROLES.map((role) => (
@@ -433,7 +433,7 @@ export default function TeamView({ user }: TeamViewProps) {
                   setActiveOnly(false);
                   setPage(1);
                 }}
-                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-50/80"
               >
                 Clear
               </button>
@@ -443,11 +443,11 @@ export default function TeamView({ user }: TeamViewProps) {
       </div>
 
       {/* Team Directory Table / Cards */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+      <div className="tp-glass-table-wrap">
         {loading ? (
           <div className="space-y-3 p-6">
             {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+              <div key={idx} className="h-14 animate-pulse rounded-xl bg-white/70" />
             ))}
           </div>
         ) : members.length === 0 ? (
@@ -463,7 +463,7 @@ export default function TeamView({ user }: TeamViewProps) {
           <>
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold text-slate-500">
+                <thead className="tp-table-head text-xs font-semibold text-slate-500">
                   <tr>
                     <th className="px-5 py-3.5">Member</th>
                     <th className="px-4 py-3.5">Email</th>
@@ -474,15 +474,15 @@ export default function TeamView({ user }: TeamViewProps) {
                     {isAdmin && <th className="px-5 py-3.5 text-right">Actions</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/60">
                   {members.map((member) => {
                     const isSelf = Number(member.id) === Number(user.id);
                     const isUpdatingRole = updatingRoleId === member.id;
                     return (
-                      <tr key={member.id} className="hover:bg-slate-50/60">
+                      <tr key={member.id} className="transition-colors hover:bg-blue-50/35">
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-2.5">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-200/75 bg-blue-50/90 text-xs font-semibold text-blue-700">
                               {getUserInitials(member)}
                             </div>
                             <span className="font-semibold text-slate-900">
@@ -507,7 +507,7 @@ export default function TeamView({ user }: TeamViewProps) {
                                 handleRoleChange(member, e.target.value as AppRoleName)
                               }
                               title={isSelf ? 'Admin cannot remove their own Admin role' : undefined}
-                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500"
+                              className="tp-select rounded-lg px-2.5 py-1 text-xs font-medium text-slate-800"
                             >
                               {APP_ROLES.map((r) => (
                                 <option key={r} value={r}>
@@ -532,7 +532,7 @@ export default function TeamView({ user }: TeamViewProps) {
                                 onClick={() =>
                                   setStatusChangeTarget({ member, action: 'activate' })
                                 }
-                                className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                                className="rounded-lg border border-emerald-200/80 bg-emerald-50/85 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
                               >
                                 Reactivate
                               </button>
@@ -542,7 +542,7 @@ export default function TeamView({ user }: TeamViewProps) {
                                 onClick={() =>
                                   setStatusChangeTarget({ member, action: 'deactivate' })
                                 }
-                                className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                                className="rounded-lg border border-rose-200/80 bg-rose-50/85 px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
                               >
                                 Deactivate
                               </button>
@@ -557,7 +557,7 @@ export default function TeamView({ user }: TeamViewProps) {
             </div>
 
             {/* Mobile Cards */}
-            <div className="divide-y divide-slate-100 md:hidden">
+            <div className="divide-y divide-slate-200/60 md:hidden">
               {members.map((member) => {
                 const isSelf = Number(member.id) === Number(user.id);
                 const isUpdatingRole = updatingRoleId === member.id;
@@ -565,7 +565,7 @@ export default function TeamView({ user }: TeamViewProps) {
                   <div key={member.id} className="space-y-2.5 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-200/75 bg-blue-50/90 text-xs font-semibold text-blue-700">
                           {getUserInitials(member)}
                         </div>
                         <div>
@@ -592,7 +592,7 @@ export default function TeamView({ user }: TeamViewProps) {
                           onChange={(e) =>
                             handleRoleChange(member, e.target.value as AppRoleName)
                           }
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800"
+                          className="tp-select rounded-lg px-2.5 py-1 text-xs font-medium text-slate-800"
                         >
                           {APP_ROLES.map((r) => (
                             <option key={r} value={r}>
@@ -611,7 +611,7 @@ export default function TeamView({ user }: TeamViewProps) {
                             onClick={() =>
                               setStatusChangeTarget({ member, action: 'activate' })
                             }
-                            className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                            className="rounded-lg border border-emerald-200/80 bg-emerald-50/85 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
                           >
                             Reactivate
                           </button>
@@ -621,7 +621,7 @@ export default function TeamView({ user }: TeamViewProps) {
                             onClick={() =>
                               setStatusChangeTarget({ member, action: 'deactivate' })
                             }
-                            className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                            className="rounded-lg border border-rose-200/80 bg-rose-50/85 px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
                           >
                             Deactivate
                           </button>
@@ -636,7 +636,7 @@ export default function TeamView({ user }: TeamViewProps) {
         )}
 
         {pagination.pageCount > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+          <div className="flex items-center justify-between border-t border-slate-200/60 px-5 py-3 text-xs text-slate-500">
             <span>
               Page {pagination.page} of {pagination.pageCount} ({pagination.total} members)
             </span>
@@ -645,7 +645,7 @@ export default function TeamView({ user }: TeamViewProps) {
                 type="button"
                 disabled={pagination.page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
               >
                 Previous
               </button>
@@ -653,7 +653,7 @@ export default function TeamView({ user }: TeamViewProps) {
                 type="button"
                 disabled={pagination.page >= pagination.pageCount}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
               >
                 Next
               </button>
@@ -664,8 +664,8 @@ export default function TeamView({ user }: TeamViewProps) {
 
       {/* Admin Create Member Modal */}
       {isAdmin && createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">Add Team Member</h3>
               <button
@@ -707,7 +707,7 @@ export default function TeamView({ user }: TeamViewProps) {
                     setCreateForm((f) => ({ ...f, displayName: e.target.value }))
                   }
                   placeholder="Rohan Kulkarni"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -722,7 +722,7 @@ export default function TeamView({ user }: TeamViewProps) {
                   value={createForm.email}
                   onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))}
                   placeholder="rohan@teampulse.local"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -744,7 +744,7 @@ export default function TeamView({ user }: TeamViewProps) {
                     setCreateForm((f) => ({ ...f, initialPassword: e.target.value }))
                   }
                   placeholder="Minimum 6 characters"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -765,7 +765,7 @@ export default function TeamView({ user }: TeamViewProps) {
                       setCreateForm((f) => ({ ...f, designation: e.target.value }))
                     }
                     placeholder="Full-Stack Developer"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="tp-input py-2"
                   />
                 </div>
 
@@ -785,7 +785,7 @@ export default function TeamView({ user }: TeamViewProps) {
                       setCreateForm((f) => ({ ...f, department: e.target.value }))
                     }
                     placeholder="Engineering"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="tp-input py-2"
                   />
                 </div>
               </div>
@@ -800,7 +800,7 @@ export default function TeamView({ user }: TeamViewProps) {
                   onChange={(e) =>
                     setCreateForm((f) => ({ ...f, role: e.target.value as AppRoleName }))
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                  className="tp-select w-full"
                 >
                   {APP_ROLES.map((r) => (
                     <option key={r} value={r}>
@@ -818,14 +818,14 @@ export default function TeamView({ user }: TeamViewProps) {
                     setCreateForm(EMPTY_CREATE_FORM);
                   }}
                   disabled={createSubmitting}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createSubmitting}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-blue-400"
+                  className="tp-btn-primary px-4 py-2 text-xs"
                 >
                   {createSubmitting ? 'Creating...' : 'Create Account'}
                 </button>
@@ -837,8 +837,8 @@ export default function TeamView({ user }: TeamViewProps) {
 
       {/* Activate / Deactivate Confirmation Modal (Admin Only) */}
       {isAdmin && statusChangeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
             <h3 className="text-lg font-semibold text-slate-900">
               {statusChangeTarget.action === 'activate'
                 ? 'Reactivate Team Member?'
@@ -862,7 +862,7 @@ export default function TeamView({ user }: TeamViewProps) {
                 type="button"
                 onClick={() => setStatusChangeTarget(null)}
                 disabled={statusChangeSubmitting}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -872,8 +872,8 @@ export default function TeamView({ user }: TeamViewProps) {
                 disabled={statusChangeSubmitting}
                 className={
                   statusChangeTarget.action === 'activate'
-                    ? 'rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-emerald-400'
-                    : 'rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:bg-rose-400'
+                    ? 'rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_16px_-4px_rgba(5,150,105,0.34)] transition-colors hover:bg-emerald-700 disabled:opacity-60'
+                    : 'tp-btn-danger px-4 py-2 text-xs'
                 }
               >
                 {statusChangeSubmitting

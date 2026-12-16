@@ -586,7 +586,7 @@ export default function BlockersView({
             type="button"
             onClick={loadBlockers}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="tp-btn-secondary gap-1.5 px-3.5 py-2 text-xs font-semibold"
           >
             <RefreshIcon className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -596,7 +596,7 @@ export default function BlockersView({
             <button
               type="button"
               onClick={openReportModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+              className="tp-btn-primary gap-1.5 px-4 py-2 text-xs"
             >
               <PlusIcon className="h-4 w-4" />
               Report Blocker
@@ -606,7 +606,7 @@ export default function BlockersView({
       </div>
 
       {feedback && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="tp-alert-success flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <span>{feedback.message}</span>
             {feedback.articleDocId && (
@@ -631,7 +631,7 @@ export default function BlockersView({
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="tp-alert-error flex items-center justify-between px-4 py-3"
         >
           <span>{error}</span>
           <button
@@ -645,7 +645,7 @@ export default function BlockersView({
       )}
 
       {/* Filter Bar */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+      <div className="tp-glass-panel p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <form
             onSubmit={(e) => {
@@ -662,12 +662,12 @@ export default function BlockersView({
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search blockers by title or description..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="tp-input py-2 pl-9 pr-3"
               />
             </div>
             <button
               type="submit"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="tp-btn-secondary px-3.5 py-2 text-xs font-semibold"
             >
               Search
             </button>
@@ -681,7 +681,7 @@ export default function BlockersView({
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+              className="tp-select px-3 py-2 text-xs font-medium text-slate-700"
             >
               <option value="">All Statuses</option>
               {BLOCKER_STATUSES.map((s) => (
@@ -698,7 +698,7 @@ export default function BlockersView({
                 setSeverityFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+              className="tp-select px-3 py-2 text-xs font-medium text-slate-700"
             >
               <option value="">All Severities</option>
               {BLOCKER_SEVERITIES.map((sev) => (
@@ -716,7 +716,7 @@ export default function BlockersView({
                   setAssignedToFilter(e.target.value);
                   setPage(1);
                 }}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                className="tp-select px-3 py-2 text-xs font-medium text-slate-700"
               >
                 <option value="">All Assignees</option>
                 {allMembers.map((member) => (
@@ -740,7 +740,7 @@ export default function BlockersView({
                   setRelatedTaskFilter('');
                   setPage(1);
                 }}
-                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-50/80"
               >
                 Clear
               </button>
@@ -750,11 +750,11 @@ export default function BlockersView({
       </div>
 
       {/* Blockers List */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+      <div className="tp-glass-table-wrap">
         {loading ? (
           <div className="space-y-3 p-6">
             {[0, 1, 2].map((idx) => (
-              <div key={idx} className="h-16 animate-pulse rounded-xl bg-slate-100" />
+              <div key={idx} className="h-16 animate-pulse rounded-xl bg-white/70" />
             ))}
           </div>
         ) : blockers.length === 0 ? (
@@ -772,7 +772,7 @@ export default function BlockersView({
           <>
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold text-slate-500">
+                <thead className="tp-table-head text-xs font-semibold text-slate-500">
                   <tr>
                     <th className="px-5 py-3.5">Blocker</th>
                     <th className="px-4 py-3.5">Severity</th>
@@ -783,18 +783,18 @@ export default function BlockersView({
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/60">
                   {blockers.map((blocker) => {
                     const canEditThis = canManageBlockers || canDeveloperEditBlocker(blocker);
                     const canConvert = canConvertBlocker(blocker);
 
                     return (
-                      <tr key={blocker.documentId} className="hover:bg-slate-50/60">
+                      <tr key={blocker.documentId} className="transition-colors hover:bg-blue-50/35">
                         <td className="px-5 py-4 max-w-xs">
                           <button
                             type="button"
                             onClick={() => setSelectedBlocker(blocker)}
-                            className="text-left font-semibold text-slate-900 hover:text-blue-600"
+                            className="text-left font-semibold text-slate-900 transition-colors hover:text-blue-600"
                           >
                             {blocker.title}
                           </button>
@@ -822,7 +822,7 @@ export default function BlockersView({
                         <td className="px-4 py-4">
                           {blocker.assignedTo ? (
                             <div className="flex items-center gap-2">
-                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-semibold text-blue-700">
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue-200/75 bg-blue-50/90 text-[11px] font-semibold text-blue-700">
                                 {getUserInitials(blocker.assignedTo)}
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-800">
@@ -838,7 +838,7 @@ export default function BlockersView({
                           {blocker.hasKnowledgeArticle ? (
                             <Link
                               href={getLinkedArticleHref(blocker)}
-                              className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                              className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50/85 px-2.5 py-0.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
                             >
                               Article Linked →
                             </Link>
@@ -846,7 +846,7 @@ export default function BlockersView({
                             <button
                               type="button"
                               onClick={() => openConvertModal(blocker)}
-                              className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                              className="rounded-lg border border-indigo-200/80 bg-indigo-50/85 px-2.5 py-1 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
                             >
                               Save as Article
                             </button>
@@ -859,7 +859,7 @@ export default function BlockersView({
                             <button
                               type="button"
                               onClick={() => setSelectedBlocker(blocker)}
-                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              className="tp-btn-secondary rounded-lg px-2.5 py-1 text-xs"
                             >
                               View
                             </button>
@@ -867,7 +867,7 @@ export default function BlockersView({
                               <button
                                 type="button"
                                 onClick={() => openEditModal(blocker)}
-                                className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                                className="rounded-lg border border-blue-200/80 bg-blue-50/85 px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
                               >
                                 {canManageBlockers ? 'Manage' : 'Update'}
                               </button>
@@ -882,7 +882,7 @@ export default function BlockersView({
             </div>
 
             {/* Mobile Cards */}
-            <div className="divide-y divide-slate-100 md:hidden">
+            <div className="divide-y divide-slate-200/60 md:hidden">
               {blockers.map((blocker) => {
                 const canEditThis = canManageBlockers || canDeveloperEditBlocker(blocker);
                 const canConvert = canConvertBlocker(blocker);
@@ -929,7 +929,7 @@ export default function BlockersView({
                             <button
                               type="button"
                               onClick={() => openConvertModal(blocker)}
-                              className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+                              className="rounded-lg border border-indigo-200/80 bg-indigo-50/85 px-2.5 py-1 text-xs font-semibold text-indigo-700"
                             >
                               Save as Article
                             </button>
@@ -940,7 +940,7 @@ export default function BlockersView({
                         <button
                           type="button"
                           onClick={() => setSelectedBlocker(blocker)}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700"
+                          className="tp-btn-secondary rounded-lg px-2.5 py-1 text-xs"
                         >
                           View
                         </button>
@@ -948,7 +948,7 @@ export default function BlockersView({
                           <button
                             type="button"
                             onClick={() => openEditModal(blocker)}
-                            className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700"
+                            className="rounded-lg border border-blue-200/80 bg-blue-50/85 px-2.5 py-1 text-xs font-semibold text-blue-700"
                           >
                             {canManageBlockers ? 'Manage' : 'Update'}
                           </button>
@@ -963,7 +963,7 @@ export default function BlockersView({
         )}
 
         {pagination.pageCount > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+          <div className="flex items-center justify-between border-t border-slate-200/60 px-5 py-3 text-xs text-slate-500">
             <span>
               Page {pagination.page} of {pagination.pageCount} ({pagination.total} blockers)
             </span>
@@ -972,7 +972,7 @@ export default function BlockersView({
                 type="button"
                 disabled={pagination.page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
               >
                 Previous
               </button>
@@ -980,7 +980,7 @@ export default function BlockersView({
                 type="button"
                 disabled={pagination.page >= pagination.pageCount}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
               >
                 Next
               </button>
@@ -991,8 +991,8 @@ export default function BlockersView({
 
       {/* Blocker Detail Modal */}
       {selectedBlocker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1013,7 +1013,7 @@ export default function BlockersView({
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700 whitespace-pre-wrap">
+            <div className="mt-4 rounded-xl border border-slate-200/75 bg-slate-50/75 p-4 text-sm text-slate-700 whitespace-pre-wrap">
               {selectedBlocker.description}
             </div>
 
@@ -1077,7 +1077,7 @@ export default function BlockersView({
                 <button
                   type="button"
                   onClick={() => openConvertModal(selectedBlocker)}
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_16px_-4px_rgba(79,70,229,0.34)] transition-colors hover:bg-indigo-700"
                 >
                   Save as Knowledge Article
                 </button>
@@ -1090,7 +1090,7 @@ export default function BlockersView({
                     setSelectedBlocker(null);
                     openEditModal(target);
                   }}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  className="tp-btn-primary px-4 py-2 text-xs"
                 >
                   {canManageBlockers ? 'Manage Blocker' : 'Update / Resolve'}
                 </button>
@@ -1098,7 +1098,7 @@ export default function BlockersView({
               <button
                 type="button"
                 onClick={() => setSelectedBlocker(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
               >
                 Close
               </button>
@@ -1109,8 +1109,8 @@ export default function BlockersView({
 
       {/* Report Blocker Modal (Developer Only) */}
       {isDeveloper && reportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">Report Technical Blocker</h3>
               <button
@@ -1144,7 +1144,7 @@ export default function BlockersView({
                   value={reportForm.title}
                   onChange={(e) => setReportForm((f) => ({ ...f, title: e.target.value }))}
                   placeholder="PostgreSQL connection pool exhaustion under load"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -1162,7 +1162,7 @@ export default function BlockersView({
                   value={reportForm.description}
                   onChange={(e) => setReportForm((f) => ({ ...f, description: e.target.value }))}
                   placeholder="Steps to reproduce, error logs, and what is blocked..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -1179,7 +1179,7 @@ export default function BlockersView({
                   onChange={(e) =>
                     setReportForm((f) => ({ ...f, severity: e.target.value as BlockerSeverity }))
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                  className="tp-select w-full"
                 >
                   {BLOCKER_SEVERITIES.map((sev) => (
                     <option key={sev} value={sev}>
@@ -1202,7 +1202,7 @@ export default function BlockersView({
                   onChange={(e) =>
                     setReportForm((f) => ({ ...f, relatedTaskId: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                  className="tp-select w-full"
                 >
                   <option value="">None (Standalone Blocker)</option>
                   {availableTasks.map((t) => (
@@ -1218,14 +1218,14 @@ export default function BlockersView({
                   type="button"
                   onClick={() => setReportOpen(false)}
                   disabled={reportSubmitting}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={reportSubmitting}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-blue-400"
+                  className="tp-btn-primary px-4 py-2 text-xs"
                 >
                   {reportSubmitting ? 'Submitting...' : 'Submit Blocker'}
                 </button>
@@ -1237,8 +1237,8 @@ export default function BlockersView({
 
       {/* Manage / Resolve Blocker Modal */}
       {editingBlocker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">
                 {canManageBlockers ? 'Manage Blocker' : 'Update & Resolve Blocker'}
@@ -1278,7 +1278,7 @@ export default function BlockersView({
                       required
                       value={editForm.title}
                       onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      className="tp-input py-2"
                     />
                   </div>
 
@@ -1295,7 +1295,7 @@ export default function BlockersView({
                       required
                       value={editForm.description}
                       onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      className="tp-input py-2"
                     />
                   </div>
                 </>
@@ -1316,7 +1316,7 @@ export default function BlockersView({
                       onChange={(e) =>
                         setEditForm((f) => ({ ...f, severity: e.target.value as BlockerSeverity }))
                       }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                      className="tp-select w-full"
                     >
                       {BLOCKER_SEVERITIES.map((sev) => (
                         <option key={sev} value={sev}>
@@ -1340,7 +1340,7 @@ export default function BlockersView({
                     onChange={(e) =>
                       setEditForm((f) => ({ ...f, status: e.target.value as BlockerStatus }))
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="tp-select w-full"
                   >
                     {BLOCKER_STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -1369,7 +1369,7 @@ export default function BlockersView({
                     id="edit-blk-assignee"
                     value={editForm.assignedToId}
                     onChange={(e) => setEditForm((f) => ({ ...f, assignedToId: e.target.value }))}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="tp-select w-full"
                   >
                     <option value="">
                       {editingBlocker.assignedTo?.blocked
@@ -1399,7 +1399,7 @@ export default function BlockersView({
                     onChange={(e) =>
                       setEditForm((f) => ({ ...f, relatedTaskId: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="tp-select w-full"
                   >
                     <option value="">None</option>
                     {editingBlocker.relatedTask &&
@@ -1432,7 +1432,7 @@ export default function BlockersView({
                   value={editForm.resolutionNotes}
                   onChange={(e) => setEditForm((f) => ({ ...f, resolutionNotes: e.target.value }))}
                   placeholder="Describe the root cause and fix (required when status is Resolved)..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -1441,14 +1441,14 @@ export default function BlockersView({
                   type="button"
                   onClick={() => setEditingBlocker(null)}
                   disabled={editSubmitting}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editSubmitting}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-blue-400"
+                  className="tp-btn-primary px-4 py-2 text-xs"
                 >
                   {editSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -1460,8 +1460,8 @@ export default function BlockersView({
 
       {/* Save Blocker as Knowledge Article Modal */}
       {convertingBlocker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-slate-900">
@@ -1504,7 +1504,7 @@ export default function BlockersView({
                   required
                   value={convertForm.title}
                   onChange={(e) => setConvertForm((f) => ({ ...f, title: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -1525,7 +1525,7 @@ export default function BlockersView({
                         category: e.target.value as KnowledgeCategory,
                       }))
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="tp-select w-full"
                   >
                     {KNOWLEDGE_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -1548,7 +1548,7 @@ export default function BlockersView({
                     value={convertForm.sourceUrl}
                     onChange={(e) => setConvertForm((f) => ({ ...f, sourceUrl: e.target.value }))}
                     placeholder="https://docs.example.com/..."
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="tp-input py-2"
                   />
                 </div>
               </div>
@@ -1566,7 +1566,7 @@ export default function BlockersView({
                   required
                   value={convertForm.summary}
                   onChange={(e) => setConvertForm((f) => ({ ...f, summary: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -1583,7 +1583,7 @@ export default function BlockersView({
                   required
                   value={convertForm.content}
                   onChange={(e) => setConvertForm((f) => ({ ...f, content: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -1592,14 +1592,14 @@ export default function BlockersView({
                   type="button"
                   onClick={() => setConvertingBlocker(null)}
                   disabled={convertSubmitting}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={convertSubmitting}
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:bg-indigo-400"
+                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_16px_-4px_rgba(79,70,229,0.34)] transition-colors hover:bg-indigo-700 disabled:opacity-60"
                 >
                   {convertSubmitting ? 'Saving...' : 'Save to Knowledge Library'}
                 </button>

@@ -470,7 +470,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
             type="button"
             onClick={loadUpdates}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="tp-btn-secondary gap-1.5 px-3.5 py-2 text-xs font-semibold"
           >
             <RefreshIcon className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -480,7 +480,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+              className="tp-btn-primary gap-1.5 px-4 py-2 text-xs"
             >
               <PlusIcon className="h-4 w-4" />
               Submit Daily Update
@@ -490,7 +490,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
       </div>
 
       {feedback && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="tp-alert-success flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <span>{feedback.message}</span>
             {feedback.showBlockersLink && (
@@ -515,7 +515,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="tp-alert-error flex items-center justify-between px-4 py-3"
         >
           <span>{error}</span>
           <button
@@ -530,7 +530,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
 
       {/* Admin / Team Lead Standup Compliance Banner */}
       {isTeamViewer && standupCompliance && (
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <section className="tp-glass-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -538,10 +538,10 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   Today&apos;s Standup Compliance ({formatCalendarDate(standupCompliance.date)} IST)
                 </h3>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                     standupCompliance.missingDevelopers.length === 0
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-amber-50 text-amber-700'
+                      ? 'border-emerald-200/80 bg-emerald-50/85 text-emerald-700'
+                      : 'border-amber-200/80 bg-amber-50/85 text-amber-700'
                   }`}
                 >
                   {standupCompliance.submittedTodayCount}/{standupCompliance.expectedDevelopers}{' '}
@@ -580,7 +580,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
       )}
 
       {/* Filter Bar */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+      <div className="tp-glass-panel p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <label htmlFor="filter-date" className="text-xs font-medium text-slate-600">
@@ -594,7 +594,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                 setDateFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+              className="tp-input w-auto px-3 py-2 text-xs font-medium text-slate-700"
             />
           </div>
 
@@ -610,7 +610,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   setUserFilter(e.target.value);
                   setPage(1);
                 }}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                className="tp-select px-3 py-2 text-xs font-medium text-slate-700"
               >
                 <option value="">All Members</option>
                 {members.map((member) => (
@@ -631,7 +631,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                 setUserFilter('');
                 setPage(1);
               }}
-              className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50"
+              className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-50/80"
             >
               Clear
             </button>
@@ -645,12 +645,12 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
           {[0, 1, 2].map((idx) => (
             <div
               key={idx}
-              className="h-36 animate-pulse rounded-2xl border border-slate-200/70 bg-white p-5"
+              className="tp-glass-panel h-36 animate-pulse p-5"
             />
           ))}
         </div>
       ) : updates.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center shadow-xs">
+        <div className="tp-glass-card p-12 text-center">
           <p className="text-base font-semibold text-slate-800">No daily updates found</p>
           <p className="mt-1 text-sm text-slate-500">
             {hasFilters
@@ -667,11 +667,11 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
             return (
               <article
                 key={update.documentId}
-                className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
+                className="tp-glass-card tp-glass-card-interactive p-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/60 pb-3.5">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-blue-200/75 bg-blue-50/90 text-xs font-semibold text-blue-700">
                       {getUserInitials(update.user)}
                     </div>
                     <div>
@@ -692,12 +692,12 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
 
                   <div className="flex items-center gap-2">
                     {update.hasBlockers ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50/85 px-2.5 py-0.5 text-xs font-medium text-rose-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
                         Facing Blockers
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/85 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                         On Track
                       </span>
@@ -714,7 +714,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                             Boolean(promotedDocIds[update.documentId])
                           }
                           onClick={() => handlePromoteUpdateBlocker(update)}
-                          className="rounded-lg bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                          className="rounded-lg border border-rose-200/80 bg-rose-50/85 px-3 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60"
                         >
                           {promotedDocIds[update.documentId]
                             ? 'Raised in Blockers'
@@ -728,7 +728,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                       <button
                         type="button"
                         onClick={() => openEditModal(update)}
-                        className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                        className="rounded-lg border border-blue-200/80 bg-blue-50/85 px-3 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
                       >
                         Edit
                       </button>
@@ -736,7 +736,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   </div>
                 </div>
 
-                <div className="mt-4 rounded-xl bg-blue-50/40 p-3.5">
+                <div className="mt-4 rounded-xl border border-blue-100/80 bg-blue-50/50 p-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-500">
                     Planned For Today
                   </p>
@@ -783,7 +783,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
       )}
 
       {pagination.pageCount > 1 && (
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-5 py-3 text-xs text-slate-500">
+        <div className="tp-glass-panel flex items-center justify-between px-5 py-3 text-xs text-slate-500">
           <span>
             Page {pagination.page} of {pagination.pageCount} ({pagination.total} updates)
           </span>
@@ -792,7 +792,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
             >
               Previous
             </button>
@@ -800,7 +800,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
               type="button"
               disabled={pagination.page >= pagination.pageCount}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
             >
               Next
             </button>
@@ -810,8 +810,8 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
 
       {/* Developer Create / Edit Modal */}
       {isDeveloper && formMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-slate-900">
@@ -860,7 +860,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   required
                   value={form.date}
                   onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input"
                 />
               </div>
 
@@ -875,11 +875,11 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   value={form.today}
                   onChange={(e) => setForm((f) => ({ ...f, today: e.target.value }))}
                   placeholder="Implementing UI views and running integration checks..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input"
                 />
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 p-3.5">
                 <label className="flex items-center gap-2.5 text-sm font-medium text-slate-800 cursor-pointer">
                   <input
                     type="checkbox"
@@ -910,7 +910,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                           setForm((f) => ({ ...f, blockerDetails: e.target.value }))
                         }
                         placeholder="Describe what is blocking your progress..."
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                        className="tp-input py-2"
                       />
                     </div>
 
@@ -950,7 +950,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                                   setForm((f) => ({ ...f, blockerTitle: e.target.value }))
                                 }
                                 placeholder="Defaults to blocker summary..."
-                                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+                                className="tp-input rounded-lg px-2.5 py-1.5 text-xs"
                               />
                             </div>
                             <div>
@@ -969,7 +969,7 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                                     blockerSeverity: e.target.value as BlockerSeverity,
                                   }))
                                 }
-                                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+                                className="tp-select w-full rounded-lg px-2.5 py-1.5 text-xs"
                               >
                                 {BLOCKER_SEVERITIES.map((sev) => (
                                   <option key={sev} value={sev}>
@@ -991,14 +991,14 @@ export default function DailyUpdatesView({ user }: DailyUpdatesViewProps) {
                   type="button"
                   onClick={closeModal}
                   disabled={submitting}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:bg-blue-400"
+                  className="tp-btn-primary px-4 py-2 text-xs"
                 >
                   {submitting
                     ? 'Saving...'

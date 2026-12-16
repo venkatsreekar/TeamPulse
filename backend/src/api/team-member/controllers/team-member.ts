@@ -1,17 +1,13 @@
 import { errors } from '@strapi/utils';
 import { ALL_APP_ROLE_NAMES, AppRoleName, requireActiveUser } from '../../../utils/roles';
-import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
 import { sanitizeUser } from '../../../utils/sanitize';
-import { findUserByIdOrDocumentId } from '../../../utils/users';
-import { parsePagination, requireNonEmptyString, unwrapBodyData, validateEnum } from '../../../utils/validation';
+import { findUserByIdOrDocumentId, provisionTeamMemberAccount } from '../../../utils/users';
+import { parsePagination, unwrapBodyData, validateEnum } from '../../../utils/validation';
 
 const { ValidationError, NotFoundError } = errors;
 
 const USER_UID = 'plugin::users-permissions.user';
 const ROLE_UID = 'plugin::users-permissions.role';
-const TEAM_PROFILE_UID = 'api::team-profile.team-profile';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Toggles a team member's `blocked` status and invalidates active refresh tokens on deactivation.
@@ -132,91 +128,16 @@ export default {
     requireActiveUser(ctx);
 
     const body = unwrapBodyData(ctx);
-    const displayName = requireNonEmptyString(body.displayName, 'displayName', { minLength: 2, maxLength: 100 });
-    const rawEmail = requireNonEmptyString(body.email, 'email', { minLength: 6, maxLength: 254 });
-    const email = rawEmail.toLowerCase();
-
-    if (!EMAIL_REGEX.test(email)) {
-      throw new ValidationError('email must be a valid email address');
-    }
-
-    const rawPassword = body.initialPassword !== undefined ? body.initialPassword : body.password;
-    const initialPassword = requireNonEmptyString(rawPassword, 'initialPassword', {
-      minLength: 6,
-      maxLength: 128,
+    const fullUser = await provisionTeamMemberAccount(strapi, ctx, {
+      displayName: body.displayName,
+      email: body.email,
+      password: body.initialPassword !== undefined ? body.initialPassword : body.password,
+      passwordFieldName: 'initialPassword',
+      designation: body.designation,
+      department: body.department,
+      roleName: body.role,
     });
 
-    const designation = requireNonEmptyString(body.designation, 'designation', {
-      minLength: 2,
-      maxLength: 100,
-    });
-    const department = requireNonEmptyString(body.department, 'department', {
-      minLength: 2,
-      maxLength: 100,
-    });
-    const roleName = validateEnum(body.role, ALL_APP_ROLE_NAMES, 'role');
-
-    const roleRecord = await strapi.db.query(ROLE_UID).findOne({
-      where: { name: roleName },
-    });
-    if (!roleRecord) {
-      throw new Error(`Application role "${roleName}" is not configured`);
-    }
-
-    const existingUser = await strapi.db.query(USER_UID).findOne({
-      where: {
-        $or: [{ email }, { username: email }],
-      },
-    });
-    if (existingUser) {
-      throwConflict(ctx, 'An account with this email already exists');
-    }
-
-    let createdUser: any = null;
-    try {
-      await strapi.db.transaction(async () => {
-        createdUser = await strapi.plugin('users-permissions').service('user').add({
-          username: email,
-          email,
-          password: initialPassword,
-          confirmed: true,
-          blocked: false,
-          provider: 'local',
-          role: roleRecord.id,
-        });
-
-        await strapi.documents(TEAM_PROFILE_UID).create({
-          data: {
-            displayName,
-            designation,
-            department,
-            user: createdUser.id,
-          },
-        });
-      });
-    } catch (err) {
-      // Compensating cleanup in case user.add ran outside the experimental transaction scope
-      if (createdUser?.id) {
-        try {
-          const stillExists = await strapi.db.query(USER_UID).findOne({
-            where: { id: createdUser.id },
-            populate: ['teamProfile'],
-          });
-          if (stillExists && !stillExists.teamProfile) {
-            await strapi.plugin('users-permissions').service('user').remove({ id: createdUser.id });
-          }
-        } catch (cleanupErr) {
-          strapi.log.error('Failed compensating cleanup for orphaned user', cleanupErr);
-        }
-      }
-
-      if (isUniqueConstraintError(err)) {
-        throwConflict(ctx, 'An account with this email already exists');
-      }
-      throw err;
-    }
-
-    const fullUser = await findUserByIdOrDocumentId(strapi, createdUser.id);
     ctx.status = 201;
     ctx.body = {
       data: sanitizeUser(fullUser),

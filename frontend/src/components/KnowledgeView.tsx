@@ -362,7 +362,7 @@ export default function KnowledgeView({
             type="button"
             onClick={loadArticles}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="tp-btn-secondary gap-1.5 px-3.5 py-2 text-xs font-semibold"
           >
             <RefreshIcon className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -371,7 +371,7 @@ export default function KnowledgeView({
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+            className="tp-btn-primary gap-1.5 px-4 py-2 text-xs"
           >
             <PlusIcon className="h-4 w-4" />
             New Article
@@ -380,7 +380,7 @@ export default function KnowledgeView({
       </div>
 
       {feedback && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="tp-alert-success flex items-center justify-between px-4 py-3">
           <span>{feedback}</span>
           <button
             type="button"
@@ -395,7 +395,7 @@ export default function KnowledgeView({
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="tp-alert-error flex items-center justify-between px-4 py-3"
         >
           <span>{error}</span>
           <button
@@ -409,7 +409,7 @@ export default function KnowledgeView({
       )}
 
       {/* Search & Category Filter */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+      <div className="tp-glass-panel p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <form
             onSubmit={(e) => {
@@ -426,12 +426,12 @@ export default function KnowledgeView({
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search by title, summary, or content..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="tp-input py-2 pl-9 pr-3"
               />
             </div>
             <button
               type="submit"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="tp-btn-secondary px-3.5 py-2 text-xs font-semibold"
             >
               Search
             </button>
@@ -445,7 +445,7 @@ export default function KnowledgeView({
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+              className="tp-select px-3 py-2 text-xs font-medium text-slate-700"
             >
               <option value="">All Categories</option>
               {KNOWLEDGE_CATEGORIES.map((cat) => (
@@ -464,7 +464,7 @@ export default function KnowledgeView({
                   setCategoryFilter('');
                   setPage(1);
                 }}
-                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-50/80"
               >
                 Clear
               </button>
@@ -479,12 +479,12 @@ export default function KnowledgeView({
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="h-44 animate-pulse rounded-2xl border border-slate-200/70 bg-white p-5"
+              className="tp-glass-panel h-44 animate-pulse p-5"
             />
           ))}
         </div>
       ) : articles.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center shadow-xs">
+        <div className="tp-glass-card p-12 text-center">
           <p className="text-base font-semibold text-slate-800">No knowledge articles found</p>
           <p className="mt-1 text-sm text-slate-500">
             {hasFilters
@@ -497,13 +497,13 @@ export default function KnowledgeView({
           {articles.map((article) => (
             <article
               key={article.documentId}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm"
+              className="tp-glass-card tp-glass-card-interactive flex flex-col justify-between p-5"
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <KnowledgeCategoryBadge category={article.category} />
                   {article.sourceBlocker && (
-                    <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                    <span className="inline-flex items-center rounded-full border border-indigo-200/80 bg-indigo-50/85 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
                       From Blocker
                     </span>
                   )}
@@ -512,16 +512,16 @@ export default function KnowledgeView({
                 <button
                   type="button"
                   onClick={() => setSelectedArticle(article)}
-                  className="mt-3 block text-left text-base font-semibold text-slate-900 hover:text-blue-600"
+                  className="mt-3 block text-left text-base font-semibold text-slate-900 transition-colors hover:text-blue-600"
                 >
                   {article.title}
                 </button>
                 <p className="mt-1.5 line-clamp-3 text-sm text-slate-600">{article.summary}</p>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 pt-3.5">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-semibold text-blue-700">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-blue-200/75 bg-blue-50/90 text-[11px] font-semibold text-blue-700">
                     {getUserInitials(article.author)}
                   </div>
                   <div className="text-xs">
@@ -539,7 +539,7 @@ export default function KnowledgeView({
                   <button
                     type="button"
                     onClick={() => setSelectedArticle(article)}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="tp-btn-secondary rounded-lg px-2.5 py-1 text-xs"
                   >
                     Read
                   </button>
@@ -547,7 +547,7 @@ export default function KnowledgeView({
                     <button
                       type="button"
                       onClick={() => openEditModal(article)}
-                      className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                      className="rounded-lg border border-blue-200/80 bg-blue-50/85 px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
                     >
                       Edit
                     </button>
@@ -560,7 +560,7 @@ export default function KnowledgeView({
       )}
 
       {pagination.pageCount > 1 && (
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-5 py-3 text-xs text-slate-500">
+        <div className="tp-glass-panel flex items-center justify-between px-5 py-3 text-xs text-slate-500">
           <span>
             Page {pagination.page} of {pagination.pageCount} ({pagination.total} articles)
           </span>
@@ -569,7 +569,7 @@ export default function KnowledgeView({
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
             >
               Previous
             </button>
@@ -577,7 +577,7 @@ export default function KnowledgeView({
               type="button"
               disabled={pagination.page >= pagination.pageCount}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded-lg border border-slate-200 px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              className="tp-btn-secondary px-3 py-1 text-xs disabled:opacity-40"
             >
               Next
             </button>
@@ -587,8 +587,8 @@ export default function KnowledgeView({
 
       {/* Article Detail Modal */}
       {selectedArticle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <KnowledgeCategoryBadge category={selectedArticle.category} />
@@ -611,7 +611,7 @@ export default function KnowledgeView({
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl bg-blue-50/50 p-4">
+            <div className="mt-4 rounded-xl border border-blue-100/80 bg-blue-50/55 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-600">
                 Summary
               </p>
@@ -620,7 +620,7 @@ export default function KnowledgeView({
               </p>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+            <div className="mt-4 rounded-xl border border-slate-200/75 bg-slate-50/75 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Solution Details
               </p>
@@ -673,7 +673,7 @@ export default function KnowledgeView({
                     setSelectedArticle(null);
                     openEditModal(target);
                   }}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  className="tp-btn-primary px-4 py-2 text-xs"
                 >
                   Edit Article
                 </button>
@@ -681,7 +681,7 @@ export default function KnowledgeView({
               <button
                 type="button"
                 onClick={() => setSelectedArticle(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
               >
                 Close
               </button>
@@ -692,8 +692,8 @@ export default function KnowledgeView({
 
       {/* Create / Edit Knowledge Article Modal */}
       {formMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="tp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="tp-glass-modal tp-card-fade w-full max-w-xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">
                 {formMode === 'create' ? 'New Knowledge Article' : 'Edit Knowledge Article'}
@@ -730,7 +730,7 @@ export default function KnowledgeView({
                     id="ka-source-blocker"
                     value={form.sourceBlocker}
                     onChange={(e) => handleBlockerSelect(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="tp-select w-full"
                   >
                     <option value="">Standalone Article (No linked blocker)</option>
                     {convertibleBlockers.map((blocker) => (
@@ -753,7 +753,7 @@ export default function KnowledgeView({
                   value={form.title}
                   onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
                   placeholder="Concurrency-safe uniqueness in Strapi 5 + PostgreSQL"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -771,7 +771,7 @@ export default function KnowledgeView({
                     onChange={(e) =>
                       setForm((f) => ({ ...f, category: e.target.value as KnowledgeCategory }))
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none"
+                    className="tp-select w-full"
                   >
                     {KNOWLEDGE_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -794,7 +794,7 @@ export default function KnowledgeView({
                     value={form.sourceUrl}
                     onChange={(e) => setForm((f) => ({ ...f, sourceUrl: e.target.value }))}
                     placeholder="https://docs.example.com/..."
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                    className="tp-input py-2"
                   />
                 </div>
               </div>
@@ -813,7 +813,7 @@ export default function KnowledgeView({
                   value={form.summary}
                   onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
                   placeholder="Concise summary of the technical solution..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -831,7 +831,7 @@ export default function KnowledgeView({
                   value={form.content}
                   onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
                   placeholder="Step-by-step fix, root cause, commands, and verification notes..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="tp-input py-2"
                 />
               </div>
 
@@ -840,14 +840,14 @@ export default function KnowledgeView({
                   type="button"
                   onClick={closeModal}
                   disabled={submitting}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="tp-btn-secondary px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-blue-400"
+                  className="tp-btn-primary px-4 py-2 text-xs"
                 >
                   {submitting
                     ? 'Saving...'

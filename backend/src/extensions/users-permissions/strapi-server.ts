@@ -1,6 +1,8 @@
 import { errors } from '@strapi/utils';
+import { APP_ROLES } from '../../utils/roles';
 import { sanitizeUser } from '../../utils/sanitize';
-import { findUserByIdOrDocumentId } from '../../utils/users';
+import { findUserByIdOrDocumentId, provisionTeamMemberAccount } from '../../utils/users';
+import { unwrapBodyData } from '../../utils/validation';
 
 const { ForbiddenError, UnauthorizedError } = errors;
 
@@ -22,8 +24,29 @@ export default (plugin: any) => {
       const controller = typeof originalAuth === 'function' ? originalAuth(context) : originalAuth;
       const originalCallback = controller.callback;
 
-      controller.register = async () => {
-        throw new ForbiddenError('Public registration is disabled. Contact an Admin.');
+      controller.register = async (ctx: any) => {
+        const body = unwrapBodyData(ctx);
+        // Self-signup always assigns Developer role; Admin can adjust roles or status later.
+        const fullUser = await provisionTeamMemberAccount(strapi, ctx, {
+          displayName: body.displayName ?? body.name,
+          email: body.email,
+          password: body.password,
+          designation: body.designation,
+          department: body.department,
+          roleName: APP_ROLES.DEVELOPER,
+          defaultDesignation: 'Software Developer',
+          defaultDepartment: 'Engineering',
+        });
+
+        const jwt = strapi.plugin('users-permissions').service('jwt').issue({
+          id: fullUser.id,
+        });
+
+        ctx.status = 201;
+        ctx.body = {
+          jwt,
+          user: sanitizeUser(fullUser),
+        };
       };
 
       controller.callback = async (ctx: any) => {

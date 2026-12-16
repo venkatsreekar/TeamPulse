@@ -58,7 +58,7 @@ export default function AppShell({ user, children }: AppShellProps) {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white px-4 py-5">
+    <div className="tp-glass-sidebar flex h-full flex-col justify-between px-4 py-5">
       <div>
         <div className="flex items-center justify-between px-2 pb-6">
           <Link href="/dashboard" className="flex items-center gap-2.5">
@@ -94,13 +94,19 @@ export default function AppShell({ user, children }: AppShellProps) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
                   isActive
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'border-blue-200/80 bg-blue-50/85 text-blue-700 shadow-[0_4px_14px_-6px_rgba(37,99,235,0.28)]'
+                    : 'border-transparent text-slate-600 hover:border-white/75 hover:bg-white/70 hover:text-slate-900'
                 }`}
               >
-                <Icon className={isActive ? 'h-5 w-5 text-blue-600' : 'h-5 w-5 text-slate-400'} />
+                <Icon
+                  className={
+                    isActive
+                      ? 'h-5 w-5 text-blue-600 transition-colors'
+                      : 'h-5 w-5 text-slate-400 transition-colors group-hover:text-slate-600'
+                  }
+                />
                 <span>{item.label}</span>
               </Link>
             );
@@ -108,7 +114,7 @@ export default function AppShell({ user, children }: AppShellProps) {
         </nav>
       </div>
 
-      <div className="border-t border-slate-100 pt-4">
+      <div className="border-t border-slate-200/60 pt-4">
         <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           Account
         </p>
@@ -116,9 +122,9 @@ export default function AppShell({ user, children }: AppShellProps) {
           type="button"
           onClick={handleLogout}
           disabled={loggingOut}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
+          className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium text-slate-600 transition-all duration-150 hover:border-rose-200/70 hover:bg-rose-50/80 hover:text-rose-700 disabled:opacity-60"
         >
-          <LogoutIcon className="h-5 w-5 text-slate-400" />
+          <LogoutIcon className="h-5 w-5 text-slate-400 transition-colors group-hover:text-rose-600" />
           <span>{loggingOut ? 'Signing out...' : 'Logout'}</span>
         </button>
       </div>
@@ -126,9 +132,9 @@ export default function AppShell({ user, children }: AppShellProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] text-slate-900 lg:flex">
+    <div className="tp-app-canvas min-h-screen text-slate-900 lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-64 lg:border-r lg:border-slate-200/80 lg:bg-white">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-64 lg:border-r lg:border-white/75 lg:shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)]">
         {sidebarContent}
       </aside>
 
@@ -136,10 +142,10 @@ export default function AppShell({ user, children }: AppShellProps) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+            className="fixed inset-0 tp-modal-backdrop"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-slate-200 bg-white shadow-xl">
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-white/80 shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
@@ -147,7 +153,7 @@ export default function AppShell({ user, children }: AppShellProps) {
 
       {/* Main Content Column */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3.5 backdrop-blur-sm sm:px-6 lg:px-8">
+        <header className="tp-glass-header sticky top-0 z-20 border-b border-white/75 px-4 py-3.5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -167,7 +173,7 @@ export default function AppShell({ user, children }: AppShellProps) {
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-1.5">
+              <div className="flex items-center gap-2.5 rounded-2xl border border-white/85 bg-white/70 px-3 py-1.5 shadow-xs backdrop-blur-sm">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700">
                   {initials}
                 </div>
