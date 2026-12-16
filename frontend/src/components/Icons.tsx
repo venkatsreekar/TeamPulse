@@ -4,13 +4,44 @@ interface IconProps {
   className?: string;
 }
 
-export function TeamPulseLogo({ className = 'w-8 h-8' }: IconProps) {
+interface LogoProps extends IconProps {
+  animated?: boolean;
+}
+
+export function TeamPulseLogo({ className = 'w-8 h-8', animated = false }: LogoProps) {
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm ${className}`}
+      className={`inline-flex items-center justify-center rounded-xl bg-blue-600 text-white ${
+        animated
+          ? 'shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_2px_6px_rgba(37,99,235,0.24)]'
+          : 'shadow-sm'
+      } ${className}`}
     >
-      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
+      <svg
+        className="h-4 w-4"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.15"
+      >
+        {animated ? (
+          <>
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M3 12h4l3-7 4 14 3-7h4"
+              className="opacity-30"
+            />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M3 12h4l3-7 4 14 3-7h4"
+              className="tp-logo-wave"
+            />
+          </>
+        ) : (
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
+        )}
       </svg>
     </div>
   );
@@ -114,6 +145,23 @@ export function CloseIcon({ className = 'w-5 h-5' }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path strokeLinecap="round" d="M6 6l12 12M18 6l-12 12" />
+    </svg>
+  );
+}
+
+export function EyeIcon({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg width="16" height="16" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12 18 18.75 12 18.75 2.25 12 2.25 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg width="16" height="16" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.584 10.587a2.5 2.5 0 003.529 3.529M9.878 5.471A9.856 9.856 0 0112 5.25c6 0 9.75 6.75 9.75 6.75a16.51 16.51 0 01-3.168 4.212M6.712 6.715C4.07 8.436 2.25 12 2.25 12s3.75 6.75 9.75 6.75c1.584 0 3.04-.37 4.33-.986" />
     </svg>
   );
 }

@@ -17,3 +17,46 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
+
+/* Login-only subtle animations (scoped via tp-* classes on /login) */
+@keyframes tpWaveSweep {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  42% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tpFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.tp-logo-wave {
+  stroke-dasharray: 48;
+  animation: tpWaveSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tp-card-fade {
+  animation: tpFadeIn 240ms ease-out forwards;
+}
+
+.tp-alert-fade {
+  animation: tpFadeIn 180ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-logo-wave,
+  .tp-card-fade,
+  .tp-alert-fade {
+    animation: none;
+  }
+}
