@@ -55,6 +55,7 @@ const CONTRIBUTOR_PERMISSION_ACTIONS: string[] = [
 const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
   public: [
     'plugin::users-permissions.auth.callback',
+    'plugin::users-permissions.auth.register',
     'plugin::users-permissions.auth.refresh',
     'plugin::users-permissions.auth.logout',
   ],
@@ -142,14 +143,14 @@ async function ensureRolesAndPermissions(strapi: Core.Strapi) {
     roleMap.set('public', publicRole);
   }
 
-  // Disable public signup in users-permissions advanced settings
+  // Enable public self-registration for Developer/Tester roles in users-permissions settings
   const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
   const advanced = ((await pluginStore.get({ key: 'advanced' })) as Record<string, any>) ?? {};
   await pluginStore.set({
     key: 'advanced',
     value: {
       ...advanced,
-      allow_register: false,
+      allow_register: true,
       email_confirmation: false,
       unique_email: true,
       default_role: 'developer',
