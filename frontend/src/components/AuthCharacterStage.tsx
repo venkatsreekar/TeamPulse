@@ -505,6 +505,8 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
     let walkCycle = 0;
     let walkSpeedBlend = 0;
     let reachBlend = 0;
+    let greetWaveTimer = 0;
+    const GREET_WAVE_DURATION = 0.82;
     let idleTime = 0;
     let blinkTimer = 1.8;
 
@@ -594,11 +596,15 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
       rig.leftEye.scale.y = eyeScaleY;
       rig.rightEye.scale.y = eyeScaleY;
 
-      // Head anticipation / curious look when idle or reacting
+      // Head anticipation / curious look when idle, greeting, or reacting
       if (isIdle && !reducedMotion) {
+        const waveEnv =
+          greetWaveTimer > 0
+            ? Math.sin(clamp(1 - greetWaveTimer / GREET_WAVE_DURATION, 0, 1) * Math.PI)
+            : 0;
         rig.head.rotation.y = Math.sin(idleTime * 0.75) * 0.09;
         rig.head.rotation.x = Math.sin(idleTime * 1.4) * 0.025;
-        rig.head.rotation.z = Math.sin(idleTime * 0.55) * 0.02;
+        rig.head.rotation.z = lerp(Math.sin(idleTime * 0.55) * 0.02, -0.09, waveEnv);
       } else if (segment === 'react') {
         const p = easeOutCubic(segTime / SEGMENT_DURATIONS.react);
         const dirSign = fsmState === 'signup_to_login' ? 1 : -1;
@@ -637,6 +643,7 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
       let lShoulderX = -stride * 0.68;
       let lShoulderZ = -idleArmOut - idleArmSway;
       let lElbowX = -0.14 - Math.max(0, stride) * 0.35;
+      let lElbowZ = 0;
 
       let rShoulderX = stride * 0.68;
       let rShoulderZ = idleArmOut + idleArmSway;
@@ -651,6 +658,18 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
         rShoulderX = lerp(rShoulderX, -0.62, carryBlend);
         rShoulderZ = lerp(rShoulderZ, -0.18, carryBlend);
         rElbowX = lerp(rElbowX, -0.95, carryBlend);
+      }
+
+      // Friendly anatomical right-hand (-X side, viewer's left) "Hi!" wave upon entering the Sign Up tab
+      if (isIdle && !reducedMotion && greetWaveTimer > 0) {
+        const gp = clamp(1 - greetWaveTimer / GREET_WAVE_DURATION, 0, 1);
+        const waveBlend = Math.min(1, gp * 4.5, (1 - gp) * 4.5);
+        const waveOsc = Math.sin(gp * Math.PI * 4.2);
+
+        lShoulderX = lerp(lShoulderX, 0.16, waveBlend);
+        lShoulderZ = lerp(lShoulderZ, -2.05 + waveOsc * 0.12, waveBlend);
+        lElbowX = lerp(lElbowX, 0.18, waveBlend);
+        lElbowZ = lerp(0, -0.35 + waveOsc * 0.36, waveBlend);
       }
 
       // Reach arm out forward toward door handle while opening/closing
@@ -668,9 +687,9 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
       }
 
       rig.leftShoulder.rotation.set(lShoulderX, 0, lShoulderZ);
-      rig.leftElbow.rotation.x = lElbowX;
+      rig.leftElbow.rotation.set(lElbowX, 0, lElbowZ);
       rig.rightShoulder.rotation.set(rShoulderX, 0, rShoulderZ);
-      rig.rightElbow.rotation.x = rElbowX;
+      rig.rightElbow.rotation.set(rElbowX, 0, 0);
 
       // Smooth laptop scale & lid open angle
       if (laptopPresence > 0.02) {
@@ -710,7 +729,9 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
           laptopOpen = 1;
           walkSpeedBlend = 0;
           reachBlend = 0;
+          greetWaveTimer = 0;
         } else {
+          greetWaveTimer = 0;
           redirectToMode('login');
         }
       } else if (
@@ -728,7 +749,9 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
           laptopOpen = 0;
           walkSpeedBlend = 0;
           reachBlend = 0;
+          greetWaveTimer = 0;
         } else {
+          greetWaveTimer = 0;
           redirectToMode('signup');
         }
       }
@@ -741,6 +764,9 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
       const targetRestYaw = goingToLogin ? -0.22 : 0.22;
 
       if (segment === 'idle') {
+        if (greetWaveTimer > 0) {
+          greetWaveTimer = Math.max(0, greetWaveTimer - dt);
+        }
         const targetX = fsmState === 'login_idle' ? restOffsetX : -restOffsetX;
         charX = lerp(charX, targetX, Math.min(1, dt * 8));
         charZ = lerp(charZ, 0, Math.min(1, dt * 8));
@@ -844,6 +870,7 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
             walkSpeedBlend = 0;
             segment = 'idle';
             fsmState = goingToLogin ? 'login_idle' : 'signup_idle';
+            greetWaveTimer = !goingToLogin ? GREET_WAVE_DURATION : 0;
           }
         }
 

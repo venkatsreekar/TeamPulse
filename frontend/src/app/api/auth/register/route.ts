@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
   const registerResult = await strapiServerFetch('/auth/local/register', {
     method: 'POST',
     body: {
+      username: email,
       displayName,
       email,
       password,
