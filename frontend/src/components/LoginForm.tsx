@@ -289,17 +289,13 @@ export default function LoginForm() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={isBusy}
-                    placeholder=""
-                    className={`tp-glass-input h-full w-full rounded-xl bg-transparent pl-3.5 pr-11 text-[14px] text-slate-900 placeholder:text-slate-500/80 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100/50 disabled:text-slate-400 ${fadeStepClass}`}
+                    placeholder={isDisplayedSignUp ? 'Minimum 6 characters' : 'Enter your password'}
+                    className={`tp-glass-input h-full w-full rounded-xl bg-transparent pl-3.5 pr-11 text-[14px] text-slate-900 placeholder:text-slate-500/80 placeholder:transition-opacity motion-reduce:placeholder:transition-none focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100/50 disabled:text-slate-400 ${
+                      contentVisible
+                        ? 'placeholder:opacity-100 placeholder:duration-[240ms] placeholder:ease-out'
+                        : 'placeholder:opacity-0 placeholder:duration-[160ms] placeholder:ease-in'
+                    } ${fadeStepClass}`}
                   />
-                  {!password && (
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute inset-y-0 left-3.5 right-11 flex items-center truncate text-[14px] text-slate-500/80 ${fadeTextClass}`}
-                    >
-                      {isDisplayedSignUp ? 'Minimum 6 characters' : 'Enter your password'}
-                    </span>
-                  )}
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
