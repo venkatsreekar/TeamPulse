@@ -318,7 +318,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                         type="text"
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
-                        placeholder="Acme Engineering"
+                        placeholder="Enter company name"
                         required
                         className="h-full w-full bg-transparent px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                       />
@@ -333,7 +333,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                         type="text"
                         value={companySlug}
                         onChange={(e) => setCompanySlug(e.target.value)}
-                        placeholder="acme-eng"
+                        placeholder="Enter company slug (optional)"
                         className="h-full w-full bg-transparent px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                       />
                     </div>
@@ -351,7 +351,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Alex Rivera"
+                      placeholder="Enter your full name"
                       required
                       className="h-full w-full bg-transparent px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                     />
@@ -368,7 +368,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@company.com"
+                    placeholder="Enter your email"
                     required
                     readOnly={Boolean(invitePreview)}
                     className="h-full w-full bg-transparent px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 read-only:opacity-75"
@@ -385,7 +385,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
+                    placeholder="Enter password (min 6 characters)"
                     required
                     minLength={isSignup ? 6 : 1}
                     className="h-full w-full bg-transparent pl-3.5 pr-10 text-sm text-slate-900 outline-none placeholder:text-slate-400"
@@ -412,7 +412,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                         type="text"
                         value={designation}
                         onChange={(e) => setDesignation(e.target.value)}
-                        placeholder={isManagerPortal ? 'VP Engineering' : 'Software Engineer'}
+                        placeholder="Enter designation (optional)"
                         className="h-full w-full bg-transparent px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                       />
                     </div>
@@ -426,7 +426,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                         type="text"
                         value={department}
                         onChange={(e) => setDepartment(e.target.value)}
-                        placeholder="Engineering"
+                        placeholder="Enter department (optional)"
                         className="h-full w-full bg-transparent px-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                       />
                     </div>

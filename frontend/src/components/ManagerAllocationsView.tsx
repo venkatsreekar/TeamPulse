@@ -241,7 +241,7 @@ export default function ManagerAllocationsView() {
             type="text"
             value={responsibility}
             onChange={(e) => setResponsibility(e.target.value)}
-            placeholder="Responsibility (e.g. Backend Lead)"
+            placeholder="Enter responsibility"
             required
             minLength={2}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
@@ -257,7 +257,7 @@ export default function ManagerAllocationsView() {
               setOverrideWarning(null);
             }}
             required
-            placeholder="Allocation %"
+            placeholder="Enter allocation %"
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
           />
 
@@ -275,7 +275,7 @@ export default function ManagerAllocationsView() {
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Notes (optional)"
+            placeholder="Enter notes (optional)"
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
           />
 

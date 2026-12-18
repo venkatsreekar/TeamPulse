@@ -706,7 +706,7 @@ export default function TeamView({ user }: TeamViewProps) {
                   onChange={(e) =>
                     setCreateForm((f) => ({ ...f, displayName: e.target.value }))
                   }
-                  placeholder="Rohan Kulkarni"
+                  placeholder="Enter full name"
                   className="tp-input py-2"
                 />
               </div>
@@ -721,7 +721,7 @@ export default function TeamView({ user }: TeamViewProps) {
                   required
                   value={createForm.email}
                   onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))}
-                  placeholder="rohan@teampulse.local"
+                  placeholder="Enter email"
                   className="tp-input py-2"
                 />
               </div>
@@ -743,7 +743,7 @@ export default function TeamView({ user }: TeamViewProps) {
                   onChange={(e) =>
                     setCreateForm((f) => ({ ...f, initialPassword: e.target.value }))
                   }
-                  placeholder="Minimum 6 characters"
+                  placeholder="Enter password (min 6 characters)"
                   className="tp-input py-2"
                 />
               </div>
@@ -764,7 +764,7 @@ export default function TeamView({ user }: TeamViewProps) {
                     onChange={(e) =>
                       setCreateForm((f) => ({ ...f, designation: e.target.value }))
                     }
-                    placeholder="Full-Stack Developer"
+                    placeholder="Enter designation"
                     className="tp-input py-2"
                   />
                 </div>
@@ -784,7 +784,7 @@ export default function TeamView({ user }: TeamViewProps) {
                     onChange={(e) =>
                       setCreateForm((f) => ({ ...f, department: e.target.value }))
                     }
-                    placeholder="Engineering"
+                    placeholder="Enter department"
                     className="tp-input py-2"
                   />
                 </div>

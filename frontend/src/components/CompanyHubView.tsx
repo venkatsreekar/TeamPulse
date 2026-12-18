@@ -552,7 +552,7 @@ export default function CompanyHubView({ user }: CompanyHubViewProps) {
                   type="email"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="member@company.com"
+                  placeholder="Enter member email"
                   required
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                 />
@@ -569,7 +569,7 @@ export default function CompanyHubView({ user }: CompanyHubViewProps) {
                 type="text"
                 value={inviteDisplayName}
                 onChange={(e) => setInviteDisplayName(e.target.value)}
-                placeholder="Display name (optional)"
+                placeholder="Enter display name (optional)"
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
               />
               <button
@@ -594,7 +594,7 @@ export default function CompanyHubView({ user }: CompanyHubViewProps) {
                     type="text"
                     value={mgrDisplayName}
                     onChange={(e) => setMgrDisplayName(e.target.value)}
-                    placeholder="Manager Name"
+                    placeholder="Enter manager name"
                     required
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
@@ -602,7 +602,7 @@ export default function CompanyHubView({ user }: CompanyHubViewProps) {
                     type="email"
                     value={mgrEmail}
                     onChange={(e) => setMgrEmail(e.target.value)}
-                    placeholder="manager@company.com"
+                    placeholder="Enter manager email"
                     required
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
@@ -611,7 +611,7 @@ export default function CompanyHubView({ user }: CompanyHubViewProps) {
                   type="password"
                   value={mgrPassword}
                   onChange={(e) => setMgrPassword(e.target.value)}
-                  placeholder="Initial password (min 6 chars)"
+                  placeholder="Enter initial password (min 6 chars)"
                   required
                   minLength={6}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"

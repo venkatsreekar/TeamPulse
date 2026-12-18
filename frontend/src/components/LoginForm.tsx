@@ -267,7 +267,7 @@ export default function LoginForm() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={isBusy}
-                    placeholder="name@teampulse.local"
+                    placeholder="Enter your email"
                     className={`tp-glass-input h-full w-full rounded-xl bg-transparent px-3.5 text-[14px] text-slate-900 placeholder:text-slate-500/80 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100/50 disabled:text-slate-400 ${fadeStepClass}`}
                   />
                 </div>
@@ -289,7 +289,7 @@ export default function LoginForm() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={isBusy}
-                    placeholder={isDisplayedSignUp ? 'Minimum 6 characters' : 'Enter your password'}
+                    placeholder={isDisplayedSignUp ? 'Enter password (min 6 characters)' : 'Enter your password'}
                     className={`tp-glass-input h-full w-full rounded-xl bg-transparent pl-3.5 pr-11 text-[14px] text-slate-900 placeholder:text-slate-500/80 placeholder:transition-opacity motion-reduce:placeholder:transition-none focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100/50 disabled:text-slate-400 ${
                       contentVisible
                         ? 'placeholder:opacity-100 placeholder:duration-[240ms] placeholder:ease-out'
@@ -350,7 +350,7 @@ export default function LoginForm() {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     disabled={isBusy}
-                    placeholder="Rohan Kulkarni"
+                    placeholder="Enter your full name"
                     className={`tp-glass-input h-full w-full rounded-xl bg-transparent px-3.5 text-[14px] text-slate-900 placeholder:text-slate-500/80 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100/50 disabled:text-slate-400 ${fadeTextClass}`}
                   />
                 </div>

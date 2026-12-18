@@ -211,7 +211,7 @@ export default function ManagerProjectsView() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Project Name"
+              placeholder="Enter project name"
               required
               minLength={2}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm sm:col-span-2"
@@ -220,7 +220,7 @@ export default function ManagerProjectsView() {
               type="text"
               value={projectKey}
               onChange={(e) => setProjectKey(e.target.value.toUpperCase())}
-              placeholder="Key (e.g. CORE)"
+              placeholder="Enter project key"
               required
               minLength={2}
               maxLength={20}
@@ -231,7 +231,7 @@ export default function ManagerProjectsView() {
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Project description (optional)"
+            placeholder="Enter project description (optional)"
             rows={2}
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
           />

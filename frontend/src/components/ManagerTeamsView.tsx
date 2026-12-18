@@ -166,7 +166,7 @@ export default function ManagerTeamsView() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Team name (e.g. Platform Core)"
+              placeholder="Enter team name"
               required
               minLength={2}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
@@ -175,7 +175,7 @@ export default function ManagerTeamsView() {
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Description (optional)"
+              placeholder="Enter description (optional)"
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
             />
           </div>
