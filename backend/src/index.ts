@@ -26,6 +26,21 @@ const ROLE_DEFINITIONS = [
     type: 'tester',
     description: 'Works on assigned tasks, submits daily updates, reports/resolves blockers, and shares knowledge',
   },
+  {
+    name: 'Primary Owner',
+    type: 'primary_owner',
+    description: 'Company Primary Owner with full operational, manager-management, and ownership permissions',
+  },
+  {
+    name: 'Manager',
+    type: 'manager',
+    description: 'Company Manager with operational permissions excluding Manager creation or removal',
+  },
+  {
+    name: 'Resource',
+    type: 'resource',
+    description: 'Company Resource with resource-level workspace permissions',
+  },
 ] as const;
 
 const CONTRIBUTOR_PERMISSION_ACTIONS: string[] = [
@@ -52,10 +67,119 @@ const CONTRIBUTOR_PERMISSION_ACTIONS: string[] = [
   'api::dashboard.dashboard.summary',
 ];
 
+const V2_MANAGER_PERMISSION_ACTIONS: string[] = [
+  'plugin::users-permissions.auth.callback',
+  'plugin::users-permissions.auth.logout',
+  'plugin::users-permissions.user.me',
+  'api::company.company.current',
+  'api::company.company.findOne',
+  'api::company-membership.company-membership.find',
+  'api::company-membership.company-membership.findOne',
+  'api::company-membership.company-membership.updateStatus',
+  'api::company-membership.company-membership.remove',
+  'api::company-invitation.company-invitation.find',
+  'api::company-invitation.company-invitation.create',
+  'api::company-invitation.company-invitation.revoke',
+  'api::ownership-transfer-request.ownership-transfer-request.find',
+  'api::ownership-transfer-request.ownership-transfer-request.accept',
+  'api::team.team.find',
+  'api::team.team.findOne',
+  'api::team.team.create',
+  'api::team.team.update',
+  'api::team.team.archive',
+  'api::team.team.updateMembers',
+  'api::team.team.updateManagers',
+  'api::project.project.find',
+  'api::project.project.findOne',
+  'api::project.project.tracking',
+  'api::project.project.create',
+  'api::project.project.update',
+  'api::project.project.archive',
+  'api::resource.resource.find',
+  'api::resource.resource.findOne',
+  'api::resource.resource.me',
+  'api::project-allocation.project-allocation.find',
+  'api::project-allocation.project-allocation.findOne',
+  'api::project-allocation.project-allocation.create',
+  'api::project-allocation.project-allocation.update',
+  'api::project-allocation.project-allocation.cancel',
+  'api::project-allocation.project-allocation.overrideAudits',
+  'api::project-task.project-task.find',
+  'api::project-task.project-task.findOne',
+  'api::project-task.project-task.create',
+  'api::project-task.project-task.update',
+  'api::project-task.project-task.cancel',
+  'api::task-assignment.task-assignment.find',
+  'api::task-assignment.task-assignment.findOne',
+  'api::task-assignment.task-assignment.create',
+  'api::task-assignment.task-assignment.remove',
+  'api::task-assignment.task-assignment.setFocus',
+  'api::task-assignment.task-assignment.clearFocus',
+  'api::task-assignment.task-assignment.currentWork',
+  'api::dependency.dependency.find',
+  'api::dependency.dependency.findOne',
+  'api::dependency.dependency.create',
+  'api::dependency.dependency.update',
+  'api::daily-log.daily-log.find',
+  'api::daily-log.daily-log.findOne',
+  'api::kb-article.kb-article.find',
+  'api::kb-article.kb-article.findOne',
+  'api::kb-article.kb-article.create',
+  'api::kb-article.kb-article.update',
+  'api::kb-article.kb-article.publish',
+  'api::kb-article.kb-article.archive',
+  'api::dashboard.dashboard.manager',
+];
+
+const V2_OWNER_PERMISSION_ACTIONS: string[] = [
+  ...V2_MANAGER_PERMISSION_ACTIONS,
+  'api::company.company.updateCurrent',
+  'api::company-membership.company-membership.create',
+  'api::company-onboarding.company-onboarding.selectPlan',
+  'api::company-onboarding.company-onboarding.checkout',
+  'api::subscription.subscription.current',
+  'api::ownership-transfer-request.ownership-transfer-request.create',
+  'api::ownership-transfer-request.ownership-transfer-request.cancel',
+];
+
+const V2_RESOURCE_PERMISSION_ACTIONS: string[] = [
+  'plugin::users-permissions.auth.callback',
+  'plugin::users-permissions.auth.logout',
+  'plugin::users-permissions.user.me',
+  'api::company.company.current',
+  'api::company.company.findOne',
+  'api::company-membership.company-membership.find',
+  'api::company-membership.company-membership.findOne',
+  'api::team.team.find',
+  'api::team.team.findOne',
+  'api::resource.resource.me',
+  'api::project-allocation.project-allocation.find',
+  'api::project-allocation.project-allocation.findOne',
+  'api::project.project.findOne',
+  'api::project-task.project-task.find',
+  'api::project-task.project-task.findOne',
+  'api::project-task.project-task.update',
+  'api::task-assignment.task-assignment.find',
+  'api::task-assignment.task-assignment.findOne',
+  'api::task-assignment.task-assignment.setFocus',
+  'api::task-assignment.task-assignment.clearFocus',
+  'api::dependency.dependency.find',
+  'api::dependency.dependency.findOne',
+  'api::daily-log.daily-log.find',
+  'api::daily-log.daily-log.findOne',
+  'api::daily-log.daily-log.create',
+  'api::daily-log.daily-log.update',
+  'api::daily-log.daily-log.submit',
+  'api::kb-article.kb-article.find',
+  'api::kb-article.kb-article.findOne',
+  'api::kb-article.kb-article.create',
+  'api::kb-article.kb-article.update',
+  'api::dashboard.dashboard.resource',
+];
+
 const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
   public: [
     'plugin::users-permissions.auth.callback',
-    'plugin::users-permissions.auth.register',
     'plugin::users-permissions.auth.refresh',
     'plugin::users-permissions.auth.logout',
   ],
@@ -106,6 +230,9 @@ const ROLE_PERMISSION_ACTIONS: Record<string, string[]> = {
   ],
   developer: CONTRIBUTOR_PERMISSION_ACTIONS,
   tester: CONTRIBUTOR_PERMISSION_ACTIONS,
+  primary_owner: V2_OWNER_PERMISSION_ACTIONS,
+  manager: V2_MANAGER_PERMISSION_ACTIONS,
+  resource: V2_RESOURCE_PERMISSION_ACTIONS,
 };
 
 async function ensureRolesAndPermissions(strapi: Core.Strapi) {
@@ -143,17 +270,17 @@ async function ensureRolesAndPermissions(strapi: Core.Strapi) {
     roleMap.set('public', publicRole);
   }
 
-  // Enable custom signup flow (restricted to Developer role via strapi-server extension)
+  // Disable open self-signup in 2.0 (onboarding happens via /onboarding/* endpoints)
   const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
   const advanced = ((await pluginStore.get({ key: 'advanced' })) as Record<string, any>) ?? {};
   await pluginStore.set({
     key: 'advanced',
     value: {
       ...advanced,
-      allow_register: true,
+      allow_register: false,
       email_confirmation: false,
       unique_email: true,
-      default_role: 'developer',
+      default_role: 'resource',
     },
   });
 
@@ -249,6 +376,153 @@ async function ensureDatabaseConstraints(strapi: Core.Strapi) {
       'CREATE UNIQUE INDEX IF NOT EXISTS up_users_email_lower_uq ON up_users (LOWER(email))'
     );
   }
+
+  // 5. TeamPulse 2.0: One company per user (1-to-1 CompanyMembership <-> User)
+  if (await knex.schema.hasTable('company_memberships_user_lnk')) {
+    if (await knex.schema.hasColumn('company_memberships_user_lnk', 'user_id')) {
+      await knex.raw(
+        'CREATE UNIQUE INDEX IF NOT EXISTS company_memberships_user_lnk_user_id_uq ON company_memberships_user_lnk (user_id)'
+      );
+    }
+    if (await knex.schema.hasColumn('company_memberships_user_lnk', 'company_membership_id')) {
+      await knex.raw(
+        'CREATE UNIQUE INDEX IF NOT EXISTS company_memberships_user_lnk_membership_id_uq ON company_memberships_user_lnk (company_membership_id)'
+      );
+    }
+  }
+
+  // 6. TeamPulse 2.0: At most one Primary Owner per company
+  if (
+    (await knex.schema.hasTable('company_memberships')) &&
+    (await knex.schema.hasColumn('company_memberships', 'primary_owner_company_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS company_memberships_primary_owner_key_uq ON company_memberships (primary_owner_company_key) WHERE primary_owner_company_key IS NOT NULL'
+    );
+  }
+
+  // 7. TeamPulse 2.0: Case-insensitive Company slug uniqueness
+  if (
+    (await knex.schema.hasTable('companies')) &&
+    (await knex.schema.hasColumn('companies', 'slug'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS companies_slug_lower_uq ON companies (LOWER(slug))'
+    );
+  }
+
+  // 8. TeamPulse 2.0: Invitation token hash uniqueness at DB level
+  if (
+    (await knex.schema.hasTable('company_invitations')) &&
+    (await knex.schema.hasColumn('company_invitations', 'token_hash'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS company_invitations_token_hash_uq ON company_invitations (token_hash)'
+    );
+  }
+
+  // 9. TeamPulse 2.0 Phase 2: One Subscription per Company
+  if (await knex.schema.hasTable('subscriptions_company_lnk')) {
+    if (await knex.schema.hasColumn('subscriptions_company_lnk', 'company_id')) {
+      await knex.raw(
+        'CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_company_lnk_company_id_uq ON subscriptions_company_lnk (company_id)'
+      );
+    }
+  }
+
+  // 10. TeamPulse 2.0 Phase 2: Unique DemoPaymentTransaction ref & idempotency key
+  if (await knex.schema.hasTable('demo_payment_transactions')) {
+    if (await knex.schema.hasColumn('demo_payment_transactions', 'transaction_ref')) {
+      await knex.raw(
+        'CREATE UNIQUE INDEX IF NOT EXISTS demo_payment_transactions_ref_uq ON demo_payment_transactions (transaction_ref)'
+      );
+    }
+    if (await knex.schema.hasColumn('demo_payment_transactions', 'idempotency_key')) {
+      await knex.raw(
+        'CREATE UNIQUE INDEX IF NOT EXISTS demo_payment_transactions_idempotency_uq ON demo_payment_transactions (idempotency_key) WHERE idempotency_key IS NOT NULL'
+      );
+    }
+  }
+
+  // 11. TeamPulse 2.0 Phase 2: At most one PENDING ownership transfer per company
+  if (
+    (await knex.schema.hasTable('ownership_transfer_requests')) &&
+    (await knex.schema.hasColumn('ownership_transfer_requests', 'pending_company_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS ownership_transfers_pending_company_uq ON ownership_transfer_requests (pending_company_key) WHERE pending_company_key IS NOT NULL'
+    );
+  }
+
+  // 12. TeamPulse 2.0 Phase 3: Unique team name per company (case-insensitive)
+  if (
+    (await knex.schema.hasTable('teams')) &&
+    (await knex.schema.hasColumn('teams', 'name_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS teams_name_key_uq ON teams (name_key)'
+    );
+  }
+
+  // 13. TeamPulse 2.0 Phase 3: Unique project key per company (case-insensitive)
+  if (
+    (await knex.schema.hasTable('projects')) &&
+    (await knex.schema.hasColumn('projects', 'project_key_unique'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS projects_key_unique_uq ON projects (project_key_unique)'
+    );
+  }
+
+  // 14. TeamPulse 2.0 Phase 5: One active TaskAssignment per (task, resource)
+  if (
+    (await knex.schema.hasTable('task_assignments')) &&
+    (await knex.schema.hasColumn('task_assignments', 'active_assignment_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS task_assignments_active_key_uq ON task_assignments (active_assignment_key) WHERE active_assignment_key IS NOT NULL'
+    );
+  }
+
+  // 15. TeamPulse 2.0 Phase 5: At most one Current Focus per (resource, project)
+  if (
+    (await knex.schema.hasTable('task_assignments')) &&
+    (await knex.schema.hasColumn('task_assignments', 'current_focus_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS task_assignments_current_focus_key_uq ON task_assignments (current_focus_key) WHERE current_focus_key IS NOT NULL'
+    );
+  }
+
+  // 16. TeamPulse 2.0 Phase 5: Prevent duplicate dependencies
+  if (
+    (await knex.schema.hasTable('dependencies')) &&
+    (await knex.schema.hasColumn('dependencies', 'dependency_unique_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS dependencies_unique_key_uq ON dependencies (dependency_unique_key) WHERE dependency_unique_key IS NOT NULL'
+    );
+  }
+
+  // 17. TeamPulse 2.0 Phase 6: One DailyUpdate per (resource, date, project|GENERAL)
+  if (
+    (await knex.schema.hasTable('daily_logs')) &&
+    (await knex.schema.hasColumn('daily_logs', 'unique_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS daily_logs_unique_key_uq ON daily_logs (unique_key)'
+    );
+  }
+
+  // 18. TeamPulse 2.0 Phase 6: Case-insensitive KnowledgeArticle slug uniqueness per company
+  if (
+    (await knex.schema.hasTable('kb_articles')) &&
+    (await knex.schema.hasColumn('kb_articles', 'slug_key'))
+  ) {
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS kb_articles_slug_key_uq ON kb_articles (slug_key)'
+    );
+  }
 }
 
 async function ensureInitialAdmin(strapi: Core.Strapi, roleMap: Map<string, any>) {
@@ -317,8 +591,7 @@ export default {
   register() {},
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
-    const roleMap = await ensureRolesAndPermissions(strapi);
+    await ensureRolesAndPermissions(strapi);
     await ensureDatabaseConstraints(strapi);
-    await ensureInitialAdmin(strapi, roleMap);
   },
 };

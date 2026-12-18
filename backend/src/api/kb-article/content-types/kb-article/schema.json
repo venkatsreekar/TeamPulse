@@ -1,0 +1,94 @@
+{
+  "kind": "collectionType",
+  "collectionName": "kb_articles",
+  "info": {
+    "singularName": "kb-article",
+    "pluralName": "kb-articles",
+    "displayName": "Knowledge Article 2.0",
+    "description": "TeamPulse 2.0 company-wide knowledge base article"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true,
+      "maxLength": 200
+    },
+    "slug": {
+      "type": "string",
+      "required": true,
+      "maxLength": 220
+    },
+    "slugKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": true
+    },
+    "summary": {
+      "type": "text",
+      "required": false
+    },
+    "content": {
+      "type": "text",
+      "required": true
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "FRONTEND",
+        "BACKEND",
+        "DATABASE",
+        "DEVOPS",
+        "TESTING",
+        "DESIGN",
+        "DOCUMENTATION",
+        "OTHER"
+      ],
+      "default": "OTHER",
+      "required": true
+    },
+    "tags": {
+      "type": "json",
+      "required": false
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"],
+      "default": "DRAFT",
+      "required": true
+    },
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "authorMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "articlePublishedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "relatedTask": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-task.project-task"
+    },
+    "relatedDependency": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::dependency.dependency"
+    }
+  }
+}

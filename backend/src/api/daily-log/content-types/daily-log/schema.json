@@ -1,0 +1,73 @@
+{
+  "kind": "collectionType",
+  "collectionName": "daily_logs",
+  "info": {
+    "singularName": "daily-log",
+    "pluralName": "daily-logs",
+    "displayName": "Daily Update",
+    "description": "TeamPulse 2.0 Resource daily work update"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "resourceMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "updateDate": {
+      "type": "date",
+      "required": true
+    },
+    "completedWork": {
+      "type": "text",
+      "required": true
+    },
+    "plannedWork": {
+      "type": "text",
+      "required": true
+    },
+    "additionalNotes": {
+      "type": "text",
+      "required": false
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["DRAFT", "SUBMITTED"],
+      "default": "DRAFT",
+      "required": true
+    },
+    "submittedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "relatedAssignments": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::task-assignment.task-assignment"
+    },
+    "relatedDependencies": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::dependency.dependency"
+    },
+    "uniqueKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": true
+    }
+  }
+}

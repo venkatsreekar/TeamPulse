@@ -1,0 +1,52 @@
+{
+  "kind": "collectionType",
+  "collectionName": "ownership_transfer_requests",
+  "info": {
+    "singularName": "ownership-transfer-request",
+    "pluralName": "ownership-transfer-requests",
+    "displayName": "OwnershipTransferRequest",
+    "description": "Explicit Primary Owner transfer workflow"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company",
+      "inversedBy": "ownershipTransfers"
+    },
+    "fromMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "toMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PENDING", "ACCEPTED", "CANCELLED", "EXPIRED", "REJECTED"],
+      "default": "PENDING",
+      "required": true
+    },
+    "expiresAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "respondedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "pendingCompanyKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": false
+    }
+  }
+}

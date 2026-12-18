@@ -1,0 +1,65 @@
+{
+  "kind": "collectionType",
+  "collectionName": "companies",
+  "info": {
+    "singularName": "company",
+    "pluralName": "companies",
+    "displayName": "Company",
+    "description": "Independent tenant company in TeamPulse 2.0"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 120
+    },
+    "slug": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "minLength": 2,
+      "maxLength": 80
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PENDING_ACTIVATION", "ACTIVE", "INACTIVE"],
+      "default": "PENDING_ACTIVATION",
+      "required": true
+    },
+    "memberships": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::company-membership.company-membership",
+      "mappedBy": "company"
+    },
+    "invitations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::company-invitation.company-invitation",
+      "mappedBy": "company"
+    },
+    "subscription": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::subscription.subscription",
+      "mappedBy": "company"
+    },
+    "paymentTransactions": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::demo-payment-transaction.demo-payment-transaction",
+      "mappedBy": "company"
+    },
+    "ownershipTransfers": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::ownership-transfer-request.ownership-transfer-request",
+      "mappedBy": "company"
+    }
+  }
+}

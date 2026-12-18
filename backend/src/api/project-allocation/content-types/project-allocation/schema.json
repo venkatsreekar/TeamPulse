@@ -1,0 +1,80 @@
+{
+  "kind": "collectionType",
+  "collectionName": "project_allocations",
+  "info": {
+    "singularName": "project-allocation",
+    "pluralName": "project-allocations",
+    "displayName": "ProjectAllocation",
+    "description": "Resource-to-Project assignment with per-project responsibility, capacity %, and dates"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "resourceMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "responsibility": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 100
+    },
+    "allocationPercent": {
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 100
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PLANNED", "ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"],
+      "default": "PLANNED",
+      "required": true
+    },
+    "plannedStartDate": {
+      "type": "date",
+      "required": true
+    },
+    "plannedEndDate": {
+      "type": "date",
+      "required": true
+    },
+    "actualStartDate": {
+      "type": "date",
+      "required": false
+    },
+    "actualEndDate": {
+      "type": "date",
+      "required": false
+    },
+    "notes": {
+      "type": "text",
+      "required": false
+    },
+    "createdByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "overrideAudits": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::allocation-override-audit.allocation-override-audit",
+      "mappedBy": "allocation"
+    }
+  }
+}

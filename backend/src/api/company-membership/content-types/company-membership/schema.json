@@ -1,0 +1,61 @@
+{
+  "kind": "collectionType",
+  "collectionName": "company_memberships",
+  "info": {
+    "singularName": "company-membership",
+    "pluralName": "company-memberships",
+    "displayName": "CompanyMembership",
+    "description": "Maps a user to exactly one company with a company-level membership type"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "user": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user",
+      "inversedBy": "companyMembership"
+    },
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company",
+      "inversedBy": "memberships"
+    },
+    "membershipType": {
+      "type": "enumeration",
+      "enum": ["PRIMARY_OWNER", "MANAGER", "RESOURCE"],
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["ACTIVE", "INACTIVE"],
+      "default": "ACTIVE",
+      "required": true
+    },
+    "displayName": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 100
+    },
+    "designation": {
+      "type": "string",
+      "required": false,
+      "maxLength": 100
+    },
+    "department": {
+      "type": "string",
+      "required": false,
+      "maxLength": 100
+    },
+    "primaryOwnerCompanyKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": false
+    }
+  }
+}

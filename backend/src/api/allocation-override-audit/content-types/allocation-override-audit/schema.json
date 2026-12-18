@@ -1,0 +1,66 @@
+{
+  "kind": "collectionType",
+  "collectionName": "allocation_override_audits",
+  "info": {
+    "singularName": "allocation-override-audit",
+    "pluralName": "allocation-override-audits",
+    "displayName": "AllocationOverrideAudit",
+    "description": "Audit log for Manager capacity over-allocation overrides"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "allocation": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-allocation.project-allocation",
+      "inversedBy": "overrideAudits"
+    },
+    "resourceMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "managerMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "overrideReason": {
+      "type": "text",
+      "required": true
+    },
+    "previousTotalPercent": {
+      "type": "integer",
+      "required": true
+    },
+    "newTotalPercent": {
+      "type": "integer",
+      "required": true
+    },
+    "allocationPercentBefore": {
+      "type": "integer",
+      "required": true
+    },
+    "allocationPercentAfter": {
+      "type": "integer",
+      "required": true
+    },
+    "overriddenAt": {
+      "type": "datetime",
+      "required": true
+    }
+  }
+}

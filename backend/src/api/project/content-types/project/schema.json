@@ -1,0 +1,87 @@
+{
+  "kind": "collectionType",
+  "collectionName": "projects",
+  "info": {
+    "singularName": "project",
+    "pluralName": "projects",
+    "displayName": "Project",
+    "description": "Company-scoped project associated with teams and overseen by managers"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 150
+    },
+    "projectKey": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 20
+    },
+    "projectKeyUnique": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": true
+    },
+    "description": {
+      "type": "text",
+      "required": false
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"],
+      "default": "PLANNING",
+      "required": true
+    },
+    "priority": {
+      "type": "enumeration",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "default": "MEDIUM",
+      "required": true
+    },
+    "plannedStartDate": {
+      "type": "date",
+      "required": false
+    },
+    "targetEndDate": {
+      "type": "date",
+      "required": false
+    },
+    "actualStartDate": {
+      "type": "date",
+      "required": false
+    },
+    "actualEndDate": {
+      "type": "date",
+      "required": false
+    },
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "teams": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::team.team",
+      "inversedBy": "projects"
+    },
+    "managers": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::company-membership.company-membership"
+    },
+    "createdByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    }
+  }
+}

@@ -26,13 +26,38 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
+const LEGACY_NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
   { href: '/tasks', label: 'Tasks', icon: TasksIcon },
   { href: '/daily-updates', label: 'Daily Updates', icon: UpdatesIcon },
   { href: '/blockers', label: 'Blockers', icon: BlockersIcon },
   { href: '/knowledge', label: 'Knowledge Library', icon: KnowledgeIcon },
   { href: '/team', label: 'Team', icon: TeamIcon },
+];
+
+const V2_MANAGER_NAV_ITEMS = [
+  { href: '/manager/dashboard', label: 'Dashboard', icon: DashboardIcon },
+  { href: '/company', label: 'Company & Access', icon: TeamIcon },
+  { href: '/manager/teams', label: 'Teams', icon: TeamIcon },
+  { href: '/manager/projects', label: 'Projects', icon: TasksIcon },
+  { href: '/manager/resources', label: 'Resources', icon: UserIcon },
+  { href: '/manager/allocations', label: 'Allocations', icon: DashboardIcon },
+  { href: '/manager/tasks', label: 'Tasks & Dependencies', icon: TasksIcon },
+  { href: '/manager/daily-updates', label: 'Daily Updates', icon: UpdatesIcon },
+];
+
+const V2_RESOURCE_NAV_ITEMS = [
+  { href: '/resource/dashboard', label: 'Dashboard', icon: DashboardIcon },
+  { href: '/company', label: 'Company & Access', icon: TeamIcon },
+  { href: '/resource/teams', label: 'My Teams', icon: TeamIcon },
+  { href: '/resource/my-work', label: 'My Work', icon: DashboardIcon },
+  { href: '/resource/my-work/allocations', label: 'My Allocations', icon: TasksIcon },
+  { href: '/resource/my-work/tasks', label: 'My Tasks', icon: TasksIcon },
+  { href: '/resource/daily-updates', label: 'Daily Updates', icon: UpdatesIcon },
+];
+
+const V2_PENDING_OWNER_NAV_ITEMS = [
+  { href: '/onboarding', label: 'Workspace Onboarding', icon: DashboardIcon },
 ];
 
 export default function AppShell({ user, children }: AppShellProps) {
@@ -55,12 +80,34 @@ export default function AppShell({ user, children }: AppShellProps) {
   const profileTriggerRef = useRef<HTMLButtonElement>(null);
   const menuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
+  const isV2User = Boolean(user.membership);
+  const isPendingCompany = user.company?.status === 'PENDING_ACTIVATION';
+  const isV2Manager =
+    user.membership?.membershipType === 'PRIMARY_OWNER' ||
+    user.membership?.membershipType === 'MANAGER';
+  const NAV_ITEMS = isV2User
+    ? isPendingCompany
+      ? V2_PENDING_OWNER_NAV_ITEMS
+      : isV2Manager
+        ? V2_MANAGER_NAV_ITEMS
+        : V2_RESOURCE_NAV_ITEMS
+    : LEGACY_NAV_ITEMS;
+
   const displayName = getUserDisplayName(user);
   const initials = getUserInitials(user);
-  const roleName = user.role?.name ?? 'Developer';
-  const subtitle = isContributorRole(roleName)
-    ? "Here's a summary of your assigned work today"
-    : "Here's what's happening with your team today";
+  const roleName =
+    user.membership?.membershipType === 'PRIMARY_OWNER'
+      ? 'Primary Owner'
+      : user.membership?.membershipType === 'MANAGER'
+        ? 'Manager'
+        : user.membership?.membershipType === 'RESOURCE'
+          ? 'Resource'
+          : user.role?.name ?? 'Developer';
+  const subtitle = user.company?.name
+    ? `${user.company.name} • ${roleName}`
+    : isContributorRole(roleName)
+      ? "Here's a summary of your assigned work today"
+      : "Here's what's happening with your team today";
 
   // Outside click and Escape handling for profile dropdown and profile modal
   useEffect(() => {
@@ -176,31 +223,37 @@ export default function AppShell({ user, children }: AppShellProps) {
           Menu
         </p>
         <nav className="space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
-                  isActive
-                    ? 'border-blue-200/80 bg-blue-50/85 text-blue-700 shadow-[0_4px_14px_-6px_rgba(37,99,235,0.28)]'
-                    : 'border-transparent text-slate-600 hover:border-white/75 hover:bg-white/70 hover:text-slate-900'
-                }`}
-              >
-                <Icon
-                  className={
+          {(() => {
+            const activeHref =
+              NAV_ITEMS.filter(
+                (nav) => pathname === nav.href || pathname.startsWith(`${nav.href}/`)
+              ).sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+            return NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = item.href === activeHref;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
                     isActive
-                      ? 'h-5 w-5 text-blue-600 transition-colors'
-                      : 'h-5 w-5 text-slate-400 transition-colors group-hover:text-slate-600'
-                  }
-                />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+                      ? 'border-blue-200/80 bg-blue-50/85 text-blue-700 shadow-[0_4px_14px_-6px_rgba(37,99,235,0.28)]'
+                      : 'border-transparent text-slate-600 hover:border-white/75 hover:bg-white/70 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon
+                    className={
+                      isActive
+                        ? 'h-5 w-5 text-blue-600 transition-colors'
+                        : 'h-5 w-5 text-slate-400 transition-colors group-hover:text-slate-600'
+                    }
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            });
+          })()}
         </nav>
       </div>
     </div>
@@ -228,7 +281,7 @@ export default function AppShell({ user, children }: AppShellProps) {
 
       {/* Main Content Column */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="tp-glass-header sticky top-0 z-20 border-b border-white/75 px-4 py-3.5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 border-b border-slate-200/90 bg-white px-4 py-3.5 shadow-[0_4px_20px_-12px_rgba(15,23,42,0.08)] sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <button

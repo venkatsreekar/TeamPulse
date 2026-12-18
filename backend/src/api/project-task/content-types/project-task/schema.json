@@ -1,0 +1,87 @@
+{
+  "kind": "collectionType",
+  "collectionName": "project_tasks",
+  "info": {
+    "singularName": "project-task",
+    "pluralName": "project-tasks",
+    "displayName": "ProjectTask",
+    "description": "Company- and project-scoped task in TeamPulse 2.0"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "text",
+      "required": false
+    },
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "team": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::team.team"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["TODO", "IN_PROGRESS", "IN_REVIEW", "COMPLETED", "CANCELLED"],
+      "default": "TODO",
+      "required": true
+    },
+    "priority": {
+      "type": "enumeration",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "default": "MEDIUM",
+      "required": true
+    },
+    "progressPercent": {
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "required": true
+    },
+    "plannedStartDate": {
+      "type": "date",
+      "required": false
+    },
+    "plannedDueDate": {
+      "type": "date",
+      "required": false
+    },
+    "actualStartDate": {
+      "type": "date",
+      "required": false
+    },
+    "actualCompletedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "createdByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "assignments": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::task-assignment.task-assignment",
+      "mappedBy": "task"
+    }
+  }
+}

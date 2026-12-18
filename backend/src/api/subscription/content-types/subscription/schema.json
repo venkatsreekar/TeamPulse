@@ -1,0 +1,57 @@
+{
+  "kind": "collectionType",
+  "collectionName": "subscriptions",
+  "info": {
+    "singularName": "subscription",
+    "pluralName": "subscriptions",
+    "displayName": "Subscription",
+    "description": "Company subscription state and plan source of truth"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::company.company",
+      "inversedBy": "subscription"
+    },
+    "planCode": {
+      "type": "enumeration",
+      "enum": ["FREE_TRIAL", "PRO_DEMO", "ENTERPRISE_DEMO"],
+      "required": true
+    },
+    "planName": {
+      "type": "string",
+      "required": true,
+      "maxLength": 80
+    },
+    "billingCycle": {
+      "type": "enumeration",
+      "enum": ["TRIAL_14_DAYS", "MONTHLY", "YEARLY"],
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PENDING_PAYMENT", "ACTIVE", "EXPIRED", "CANCELLED"],
+      "default": "PENDING_PAYMENT",
+      "required": true
+    },
+    "startDate": {
+      "type": "datetime",
+      "required": false
+    },
+    "expiryDate": {
+      "type": "datetime",
+      "required": false
+    },
+    "transactions": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::demo-payment-transaction.demo-payment-transaction",
+      "mappedBy": "subscription"
+    }
+  }
+}

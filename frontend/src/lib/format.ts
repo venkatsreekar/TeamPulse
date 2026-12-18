@@ -24,12 +24,16 @@ export function getAsiaKolkataTodayString(input: Date = new Date()): string {
 }
 
 export function isContributorRole(roleName?: string | null): boolean {
-  return roleName === 'Developer' || roleName === 'Tester';
+  return roleName === 'Developer' || roleName === 'Tester' || roleName === 'Resource';
 }
 
 export function getUserDisplayName(user?: SanitizedUser | null): string {
   if (!user) return 'Unknown User';
-  return user.teamProfile?.displayName?.trim() || user.email;
+  return (
+    user.membership?.displayName?.trim() ||
+    user.teamProfile?.displayName?.trim() ||
+    user.email
+  );
 }
 
 export function getUserInitials(user?: SanitizedUser | null): string {
@@ -116,4 +120,19 @@ export function isSafeHttpUrl(url?: string | null): boolean {
   } catch {
     return false;
   }
+}
+
+export function getDefaultPostAuthRoute(user?: SanitizedUser | null): string {
+  if (!user) return '/login';
+  if (user.company?.status === 'PENDING_ACTIVATION') {
+    return '/onboarding';
+  }
+  const type = user.membership?.membershipType;
+  if (type === 'PRIMARY_OWNER' || type === 'MANAGER') {
+    return '/manager/dashboard';
+  }
+  if (type === 'RESOURCE') {
+    return '/resource/dashboard';
+  }
+  return '/dashboard';
 }

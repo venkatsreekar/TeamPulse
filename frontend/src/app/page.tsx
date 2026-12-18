@@ -1,5 +1,10 @@
 import { redirect } from 'next/navigation';
+import { getServerSessionUser } from '@/lib/auth';
+import { getDefaultPostAuthRoute } from '@/lib/format';
 
-export default function HomePage() {
-  redirect('/dashboard');
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  const user = await getServerSessionUser();
+  redirect(getDefaultPostAuthRoute(user));
 }

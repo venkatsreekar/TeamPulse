@@ -2,8 +2,68 @@ import { cookies } from 'next/headers';
 
 export const SESSION_COOKIE_NAME = 'teampulse_jwt';
 export const REFRESH_COOKIE_NAME = 'teampulse_refresh';
-export const SESSION_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24;
-export const REFRESH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+export const SESSION_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 12; // Matches Strapi accessTokenLifespan (12h)
+export const REFRESH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // Matches Strapi maxSessionLifespan (7d)
+
+export function isJwtExpiredOrNearExpiry(token: string | undefined | null, skewSeconds = 30): boolean {
+  if (!token) return true;
+  const parts = token.split('.');
+  if (parts.length !== 3) return true;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const json =
+      typeof atob === 'function'
+        ? atob(padded)
+        : Buffer.from(padded, 'base64').toString('utf8');
+    const payload = JSON.parse(json) as { exp?: unknown };
+    if (typeof payload.exp !== 'number') return true;
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    return payload.exp <= nowSeconds + skewSeconds;
+  } catch {
+    return true;
+  }
+}
+
+export async function refreshStrapiSession(
+  refreshToken: string
+): Promise<StrapiFetchResult<RefreshedSessionTokens>> {
+  const baseUrl = getStrapiApiUrl();
+  const refreshResult = await executeStrapiRequest<{ jwt?: string; refreshToken?: string }>(
+    `${baseUrl}/auth/refresh`,
+    {
+      method: 'POST',
+      body: { refreshToken },
+    }
+  );
+
+  if (!refreshResult.ok || !refreshResult.data?.jwt) {
+    return {
+      ok: false,
+      status: refreshResult.status || 401,
+      data: null,
+      errorMessage: refreshResult.errorMessage || 'Session refresh failed',
+    };
+  }
+
+  const nextJwt = refreshResult.data.jwt;
+  const nextRefresh =
+    refreshResult.issuedRefreshToken ?? refreshResult.data.refreshToken ?? refreshToken;
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      jwt: nextJwt,
+      refreshToken: nextRefresh,
+    },
+    errorMessage: null,
+    refreshedTokens: {
+      jwt: nextJwt,
+      refreshToken: nextRefresh,
+    },
+  };
+}
 
 const DEFAULT_STRAPI_API_URL = 'http://localhost:1337/api';
 
@@ -57,7 +117,7 @@ function extractStrapiRefreshCookie(response: Response): string | undefined {
 }
 
 interface RawStrapiRequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   jwt?: string | null;
 }
@@ -136,7 +196,7 @@ async function executeStrapiRequest<T>(
 export async function strapiServerFetch<T = unknown>(
   path: string,
   options?: {
-    method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     jwt?: string | null;
     skipCookieAuth?: boolean;
@@ -171,18 +231,11 @@ export async function strapiServerFetch<T = unknown>(
     !options?.skipRefresh &&
     refreshToken
   ) {
-    const refreshResult = await executeStrapiRequest<{ jwt?: string; refreshToken?: string }>(
-      `${baseUrl}/auth/refresh`,
-      {
-        method: 'POST',
-        body: { refreshToken },
-      }
-    );
+    const refreshResult = await refreshStrapiSession(refreshToken);
 
     if (refreshResult.ok && refreshResult.data?.jwt) {
       const nextJwt = refreshResult.data.jwt;
-      const nextRefresh =
-        refreshResult.issuedRefreshToken ?? refreshResult.data.refreshToken ?? refreshToken;
+      const nextRefresh = refreshResult.data.refreshToken;
       const retried = await executeStrapiRequest<T>(url, {
         method: options?.method,
         body: options?.body,

@@ -90,6 +90,9 @@ const ROLE_STYLES: Record<AppRoleName, string> = {
   'Team Lead': 'bg-blue-50/85 text-blue-700 border-blue-200/80',
   Developer: 'bg-emerald-50/85 text-emerald-700 border-emerald-200/80',
   Tester: 'bg-teal-50/85 text-teal-700 border-teal-200/80',
+  'Primary Owner': 'bg-indigo-50/85 text-indigo-700 border-indigo-200/80',
+  Manager: 'bg-blue-50/85 text-blue-700 border-blue-200/80',
+  Resource: 'bg-emerald-50/85 text-emerald-700 border-emerald-200/80',
 };
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
@@ -182,6 +185,58 @@ export function BlockedTaskBadge({ count = 1 }: { count?: number }) {
     >
       <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
       Blocked{count > 1 ? ` (${count})` : ''}
+    </span>
+  );
+}
+
+export function RoleIconBadge({
+  membershipType,
+  size = 'sm',
+}: {
+  membershipType?: string | null;
+  size?: 'xs' | 'sm';
+}) {
+  const normalized = (membershipType ?? '').toUpperCase();
+  const dim = size === 'xs' ? 'h-4 w-4' : 'h-5 w-5';
+  const iconDim = size === 'xs' ? 'h-2.5 w-2.5' : 'h-3 w-3';
+
+  if (normalized === 'PRIMARY_OWNER') {
+    return (
+      <span
+        title="Primary Owner"
+        aria-label="Primary Owner"
+        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-amber-200/90 bg-amber-50 text-amber-600 ${dim}`}
+      >
+        <svg viewBox="0 0 16 16" fill="currentColor" className={iconDim} aria-hidden="true">
+          <path d="M2.5 12.5h11v1.25h-11V12.5Zm0-1.5L1.5 5l3.75 2.5L8 3.25l2.75 4.25L14.5 5l-1 6h-11Z" />
+        </svg>
+      </span>
+    );
+  }
+
+  if (normalized === 'MANAGER') {
+    return (
+      <span
+        title="Manager"
+        aria-label="Manager"
+        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-indigo-200/90 bg-indigo-50 text-indigo-600 ${dim}`}
+      >
+        <svg viewBox="0 0 16 16" fill="currentColor" className={iconDim} aria-hidden="true">
+          <path d="M8 1.5 2.75 3.75v3.75c0 3.25 2.25 6.1 5.25 7 3-.9 5.25-3.75 5.25-7V3.75L8 1.5Zm-.75 8.6L5.1 8l.95-.95 1.2 1.2 2.7-2.7.95.95-3.65 3.6Z" />
+        </svg>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      title="Resource"
+      aria-label="Resource"
+      className={`inline-flex shrink-0 items-center justify-center rounded-full border border-emerald-200/90 bg-emerald-50 text-emerald-600 ${dim}`}
+    >
+      <svg viewBox="0 0 16 16" fill="currentColor" className={iconDim} aria-hidden="true">
+        <path d="M8 8a2.75 2.75 0 1 0 0-5.5A2.75 2.75 0 0 0 8 8Zm-4.5 5.25c0-2.1 2-3.5 4.5-3.5s4.5 1.4 4.5 3.5v.5h-9v-.5Z" />
+      </svg>
     </span>
   );
 }

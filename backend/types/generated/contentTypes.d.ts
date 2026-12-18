@@ -480,6 +480,57 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiAllocationOverrideAuditAllocationOverrideAudit
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'allocation_override_audits';
+  info: {
+    description: 'Audit log for Manager capacity over-allocation overrides';
+    displayName: 'AllocationOverrideAudit';
+    pluralName: 'allocation-override-audits';
+    singularName: 'allocation-override-audit';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    allocation: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-allocation.project-allocation'
+    >;
+    allocationPercentAfter: Schema.Attribute.Integer &
+      Schema.Attribute.Required;
+    allocationPercentBefore: Schema.Attribute.Integer &
+      Schema.Attribute.Required;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::allocation-override-audit.allocation-override-audit'
+    > &
+      Schema.Attribute.Private;
+    managerMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    newTotalPercent: Schema.Attribute.Integer & Schema.Attribute.Required;
+    overriddenAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    overrideReason: Schema.Attribute.Text & Schema.Attribute.Required;
+    previousTotalPercent: Schema.Attribute.Integer & Schema.Attribute.Required;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    resourceMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiBlockerBlocker extends Struct.CollectionTypeSchema {
   collectionName: 'blockers';
   info: {
@@ -532,6 +583,248 @@ export interface ApiBlockerBlocker extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiCompanyInvitationCompanyInvitation
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'company_invitations';
+  info: {
+    description: 'Company-scoped invitation for onboarding Resources or Managers';
+    displayName: 'CompanyInvitation';
+    pluralName: 'company-invitations';
+    singularName: 'company-invitation';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    acceptedAt: Schema.Attribute.DateTime;
+    acceptedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    department: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    designation: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    displayName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    email: Schema.Attribute.Email & Schema.Attribute.Required;
+    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    invitedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    invitedRole: Schema.Attribute.Enumeration<['MANAGER', 'RESOURCE']> &
+      Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::company-invitation.company-invitation'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    tokenHash: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCompanyMembershipCompanyMembership
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'company_memberships';
+  info: {
+    description: 'Maps a user to exactly one company with a company-level membership type';
+    displayName: 'CompanyMembership';
+    pluralName: 'company-memberships';
+    singularName: 'company-membership';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    department: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    designation: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    displayName: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+        minLength: 2;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::company-membership.company-membership'
+    > &
+      Schema.Attribute.Private;
+    membershipType: Schema.Attribute.Enumeration<
+      ['PRIMARY_OWNER', 'MANAGER', 'RESOURCE']
+    > &
+      Schema.Attribute.Required;
+    primaryOwnerCompanyKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<['ACTIVE', 'INACTIVE']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ACTIVE'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::users-permissions.user'
+    >;
+  };
+}
+
+export interface ApiCompanyCompany extends Struct.CollectionTypeSchema {
+  collectionName: 'companies';
+  info: {
+    description: 'Independent tenant company in TeamPulse 2.0';
+    displayName: 'Company';
+    pluralName: 'companies';
+    singularName: 'company';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    invitations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::company-invitation.company-invitation'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::company.company'
+    > &
+      Schema.Attribute.Private;
+    memberships: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::company-membership.company-membership'
+    >;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+        minLength: 2;
+      }>;
+    ownershipTransfers: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::ownership-transfer-request.ownership-transfer-request'
+    >;
+    paymentTransactions: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::demo-payment-transaction.demo-payment-transaction'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    slug: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+        minLength: 2;
+      }>;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING_ACTIVATION', 'ACTIVE', 'INACTIVE']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING_ACTIVATION'>;
+    subscription: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::subscription.subscription'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiDailyLogDailyLog extends Struct.CollectionTypeSchema {
+  collectionName: 'daily_logs';
+  info: {
+    description: 'TeamPulse 2.0 Resource daily work update';
+    displayName: 'Daily Update';
+    pluralName: 'daily-logs';
+    singularName: 'daily-log';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    additionalNotes: Schema.Attribute.Text;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    completedWork: Schema.Attribute.Text & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::daily-log.daily-log'
+    > &
+      Schema.Attribute.Private;
+    plannedWork: Schema.Attribute.Text & Schema.Attribute.Required;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    relatedAssignments: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::task-assignment.task-assignment'
+    >;
+    relatedDependencies: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::dependency.dependency'
+    >;
+    resourceMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    status: Schema.Attribute.Enumeration<['DRAFT', 'SUBMITTED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    submittedAt: Schema.Attribute.DateTime;
+    uniqueKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updateDate: Schema.Attribute.Date & Schema.Attribute.Required;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiDailyUpdateDailyUpdate extends Struct.CollectionTypeSchema {
   collectionName: 'daily_updates';
   info: {
@@ -575,6 +868,230 @@ export interface ApiDailyUpdateDailyUpdate extends Struct.CollectionTypeSchema {
       'manyToOne',
       'plugin::users-permissions.user'
     >;
+  };
+}
+
+export interface ApiDemoPaymentTransactionDemoPaymentTransaction
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'demo_payment_transactions';
+  info: {
+    description: 'Demo-only simulated payment transaction record (no real card data)';
+    displayName: 'DemoPaymentTransaction';
+    pluralName: 'demo-payment-transactions';
+    singularName: 'demo-payment-transaction';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    attemptedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    completedAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currency: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 10;
+      }> &
+      Schema.Attribute.DefaultTo<'INR'>;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::demo-payment-transaction.demo-payment-transaction'
+    > &
+      Schema.Attribute.Private;
+    metadata: Schema.Attribute.JSON;
+    provider: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }> &
+      Schema.Attribute.DefaultTo<'MOCK_DEMO_PROVIDER'>;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<['PENDING', 'SUCCEEDED', 'FAILED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    subscription: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::subscription.subscription'
+    >;
+    transactionRef: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiDependencyDependency extends Struct.CollectionTypeSchema {
+  collectionName: 'dependencies';
+  info: {
+    description: 'Task-to-task or external project dependency with FS/SS/FF/SF semantics';
+    displayName: 'Dependency';
+    pluralName: 'dependencies';
+    singularName: 'dependency';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    category: Schema.Attribute.Enumeration<
+      ['INTERNAL_TASK', 'CROSS_TEAM', 'EXTERNAL']
+    > &
+      Schema.Attribute.Required;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    createdByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    dependencyUniqueKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    dependentTask: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-task.project-task'
+    >;
+    description: Schema.Attribute.Text;
+    expectedDate: Schema.Attribute.Date;
+    externalOwner: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    externalReference: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    externalTitle: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::dependency.dependency'
+    > &
+      Schema.Attribute.Private;
+    predecessorTask: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-task.project-task'
+    >;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    relationshipType: Schema.Attribute.Enumeration<
+      [
+        'FINISH_TO_START',
+        'START_TO_START',
+        'FINISH_TO_FINISH',
+        'START_TO_FINISH',
+      ]
+    >;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'DELAYED', 'CRITICAL']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiKbArticleKbArticle extends Struct.CollectionTypeSchema {
+  collectionName: 'kb_articles';
+  info: {
+    description: 'TeamPulse 2.0 company-wide knowledge base article';
+    displayName: 'Knowledge Article 2.0';
+    pluralName: 'kb-articles';
+    singularName: 'kb-article';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    articlePublishedAt: Schema.Attribute.DateTime;
+    authorMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    category: Schema.Attribute.Enumeration<
+      [
+        'FRONTEND',
+        'BACKEND',
+        'DATABASE',
+        'DEVOPS',
+        'TESTING',
+        'DESIGN',
+        'DOCUMENTATION',
+        'OTHER',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OTHER'>;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    content: Schema.Attribute.Text & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::kb-article.kb-article'
+    > &
+      Schema.Attribute.Private;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    relatedDependency: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::dependency.dependency'
+    >;
+    relatedTask: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-task.project-task'
+    >;
+    slug: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 220;
+      }>;
+    slugKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    status: Schema.Attribute.Enumeration<['DRAFT', 'PUBLISHED', 'ARCHIVED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    summary: Schema.Attribute.Text;
+    tags: Schema.Attribute.JSON;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -632,6 +1149,383 @@ export interface ApiKnowledgeArticleKnowledgeArticle
   };
 }
 
+export interface ApiOwnershipTransferRequestOwnershipTransferRequest
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'ownership_transfer_requests';
+  info: {
+    description: 'Explicit Primary Owner transfer workflow';
+    displayName: 'OwnershipTransferRequest';
+    pluralName: 'ownership-transfer-requests';
+    singularName: 'ownership-transfer-request';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    fromMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::ownership-transfer-request.ownership-transfer-request'
+    > &
+      Schema.Attribute.Private;
+    pendingCompanyKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    publishedAt: Schema.Attribute.DateTime;
+    respondedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'ACCEPTED', 'CANCELLED', 'EXPIRED', 'REJECTED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    toMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiProjectAllocationProjectAllocation
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'project_allocations';
+  info: {
+    description: 'Resource-to-Project assignment with per-project responsibility, capacity %, and dates';
+    displayName: 'ProjectAllocation';
+    pluralName: 'project-allocations';
+    singularName: 'project-allocation';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    actualEndDate: Schema.Attribute.Date;
+    actualStartDate: Schema.Attribute.Date;
+    allocationPercent: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100;
+          min: 1;
+        },
+        number
+      >;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    createdByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::project-allocation.project-allocation'
+    > &
+      Schema.Attribute.Private;
+    notes: Schema.Attribute.Text;
+    overrideAudits: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::allocation-override-audit.allocation-override-audit'
+    >;
+    plannedEndDate: Schema.Attribute.Date & Schema.Attribute.Required;
+    plannedStartDate: Schema.Attribute.Date & Schema.Attribute.Required;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    resourceMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    responsibility: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+        minLength: 2;
+      }>;
+    status: Schema.Attribute.Enumeration<
+      ['PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PLANNED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiProjectTaskProjectTask extends Struct.CollectionTypeSchema {
+  collectionName: 'project_tasks';
+  info: {
+    description: 'Company- and project-scoped task in TeamPulse 2.0';
+    displayName: 'ProjectTask';
+    pluralName: 'project-tasks';
+    singularName: 'project-task';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    actualCompletedAt: Schema.Attribute.DateTime;
+    actualStartDate: Schema.Attribute.Date;
+    assignments: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::task-assignment.task-assignment'
+    >;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    createdByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::project-task.project-task'
+    > &
+      Schema.Attribute.Private;
+    plannedDueDate: Schema.Attribute.Date;
+    plannedStartDate: Schema.Attribute.Date;
+    priority: Schema.Attribute.Enumeration<
+      ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'MEDIUM'>;
+    progressPercent: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100;
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED', 'CANCELLED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'TODO'>;
+    team: Schema.Attribute.Relation<'manyToOne', 'api::team.team'>;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+        minLength: 2;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiProjectProject extends Struct.CollectionTypeSchema {
+  collectionName: 'projects';
+  info: {
+    description: 'Company-scoped project associated with teams and overseen by managers';
+    displayName: 'Project';
+    pluralName: 'projects';
+    singularName: 'project';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    actualEndDate: Schema.Attribute.Date;
+    actualStartDate: Schema.Attribute.Date;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    createdByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::project.project'
+    > &
+      Schema.Attribute.Private;
+    managers: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::company-membership.company-membership'
+    >;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 150;
+        minLength: 2;
+      }>;
+    plannedStartDate: Schema.Attribute.Date;
+    priority: Schema.Attribute.Enumeration<
+      ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'MEDIUM'>;
+    projectKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+        minLength: 2;
+      }>;
+    projectKeyUnique: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'ARCHIVED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PLANNING'>;
+    targetEndDate: Schema.Attribute.Date;
+    teams: Schema.Attribute.Relation<'manyToMany', 'api::team.team'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiSubscriptionSubscription
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'subscriptions';
+  info: {
+    description: 'Company subscription state and plan source of truth';
+    displayName: 'Subscription';
+    pluralName: 'subscriptions';
+    singularName: 'subscription';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    billingCycle: Schema.Attribute.Enumeration<
+      ['TRIAL_14_DAYS', 'MONTHLY', 'YEARLY']
+    > &
+      Schema.Attribute.Required;
+    company: Schema.Attribute.Relation<'oneToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiryDate: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::subscription.subscription'
+    > &
+      Schema.Attribute.Private;
+    planCode: Schema.Attribute.Enumeration<
+      ['FREE_TRIAL', 'PRO_DEMO', 'ENTERPRISE_DEMO']
+    > &
+      Schema.Attribute.Required;
+    planName: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    startDate: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING_PAYMENT', 'ACTIVE', 'EXPIRED', 'CANCELLED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING_PAYMENT'>;
+    transactions: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::demo-payment-transaction.demo-payment-transaction'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTaskAssignmentTaskAssignment
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'task_assignments';
+  info: {
+    description: 'Connects a Resource to a ProjectTask with per-project Current Focus tracking';
+    displayName: 'TaskAssignment';
+    pluralName: 'task-assignments';
+    singularName: 'task-assignment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    activeAssignmentKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    assignedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    assignedByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    completedAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currentFocusKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    focusChangedAt: Schema.Attribute.DateTime;
+    focusChangedByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    isCurrentFocus: Schema.Attribute.Boolean &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<false>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::task-assignment.task-assignment'
+    > &
+      Schema.Attribute.Private;
+    projectAllocation: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-allocation.project-allocation'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    resourceMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    startedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['ACTIVE', 'COMPLETED', 'CANCELLED', 'REMOVED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ACTIVE'>;
+    task: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-task.project-task'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiTaskTask extends Struct.CollectionTypeSchema {
   collectionName: 'tasks';
   info: {
@@ -659,7 +1553,13 @@ export interface ApiTaskTask extends Struct.CollectionTypeSchema {
     >;
     description: Schema.Attribute.Text & Schema.Attribute.Required;
     dueDate: Schema.Attribute.Date;
-    estimatedDurationMinutes: Schema.Attribute.Integer;
+    estimatedDurationMinutes: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::task.task'> &
       Schema.Attribute.Private;
@@ -731,6 +1631,59 @@ export interface ApiTeamProfileTeamProfile extends Struct.CollectionTypeSchema {
       'oneToOne',
       'plugin::users-permissions.user'
     >;
+  };
+}
+
+export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
+  collectionName: 'teams';
+  info: {
+    description: 'Company-scoped team containing Resource members and assigned Managers';
+    displayName: 'Team';
+    pluralName: 'teams';
+    singularName: 'team';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    createdByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::team.team'> &
+      Schema.Attribute.Private;
+    managers: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::company-membership.company-membership'
+    >;
+    members: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::company-membership.company-membership'
+    >;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+        minLength: 2;
+      }>;
+    nameKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    projects: Schema.Attribute.Relation<'manyToMany', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<['ACTIVE', 'INACTIVE', 'ARCHIVED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ACTIVE'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -1217,6 +2170,10 @@ export interface PluginUsersPermissionsUser
   };
   attributes: {
     blocked: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    companyMembership: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::company-membership.company-membership'
+    >;
     confirmationToken: Schema.Attribute.String & Schema.Attribute.Private;
     confirmed: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     createdAt: Schema.Attribute.DateTime;
@@ -1273,11 +2230,26 @@ declare module '@strapi/strapi' {
       'admin::transfer-token': AdminTransferToken;
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
+      'api::allocation-override-audit.allocation-override-audit': ApiAllocationOverrideAuditAllocationOverrideAudit;
       'api::blocker.blocker': ApiBlockerBlocker;
+      'api::company-invitation.company-invitation': ApiCompanyInvitationCompanyInvitation;
+      'api::company-membership.company-membership': ApiCompanyMembershipCompanyMembership;
+      'api::company.company': ApiCompanyCompany;
+      'api::daily-log.daily-log': ApiDailyLogDailyLog;
       'api::daily-update.daily-update': ApiDailyUpdateDailyUpdate;
+      'api::demo-payment-transaction.demo-payment-transaction': ApiDemoPaymentTransactionDemoPaymentTransaction;
+      'api::dependency.dependency': ApiDependencyDependency;
+      'api::kb-article.kb-article': ApiKbArticleKbArticle;
       'api::knowledge-article.knowledge-article': ApiKnowledgeArticleKnowledgeArticle;
+      'api::ownership-transfer-request.ownership-transfer-request': ApiOwnershipTransferRequestOwnershipTransferRequest;
+      'api::project-allocation.project-allocation': ApiProjectAllocationProjectAllocation;
+      'api::project-task.project-task': ApiProjectTaskProjectTask;
+      'api::project.project': ApiProjectProject;
+      'api::subscription.subscription': ApiSubscriptionSubscription;
+      'api::task-assignment.task-assignment': ApiTaskAssignmentTaskAssignment;
       'api::task.task': ApiTaskTask;
       'api::team-profile.team-profile': ApiTeamProfileTeamProfile;
+      'api::team.team': ApiTeamTeam;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;
       'plugin::i18n.locale': PluginI18NLocale;

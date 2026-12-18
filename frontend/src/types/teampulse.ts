@@ -1,6 +1,122 @@
-export type AppRoleName = 'Admin' | 'Team Lead' | 'Developer' | 'Tester';
+export type AppRoleName =
+  | 'Admin'
+  | 'Team Lead'
+  | 'Developer'
+  | 'Tester'
+  | 'Primary Owner'
+  | 'Manager'
+  | 'Resource';
 
 export const ALL_APP_ROLES: AppRoleName[] = ['Admin', 'Team Lead', 'Developer', 'Tester'];
+
+export type MembershipType = 'PRIMARY_OWNER' | 'MANAGER' | 'RESOURCE';
+export type MembershipStatus = 'ACTIVE' | 'INACTIVE';
+export type CompanyStatus = 'PENDING_ACTIVATION' | 'ACTIVE' | 'INACTIVE';
+export type PlanCode = 'FREE_TRIAL' | 'PRO_DEMO' | 'ENTERPRISE_DEMO';
+export type BillingCycle = 'TRIAL_14_DAYS' | 'MONTHLY' | 'YEARLY';
+export type SubscriptionStatus = 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+export type InvitableRole = 'MANAGER' | 'RESOURCE';
+export type PortalType = 'manager' | 'resource';
+
+export interface CompanySummary {
+  id: number | null;
+  documentId: string | null;
+  name: string;
+  slug: string;
+  status: CompanyStatus;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface PlanCyclePricing {
+  billingCycle: BillingCycle;
+  amount: number;
+  currency: 'INR';
+  durationDays: number;
+  label: string;
+}
+
+export interface ServerPlanDefinition {
+  planCode: PlanCode;
+  planName: string;
+  description: string;
+  requiresCheckout: boolean;
+  isDemoOnly: true;
+  cycles: PlanCyclePricing[];
+}
+
+export interface SubscriptionSummary {
+  documentId: string;
+  planCode: PlanCode;
+  planName: string;
+  billingCycle: BillingCycle;
+  status: SubscriptionStatus;
+  startDate: string | null;
+  expiryDate: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface DemoPaymentTransactionSummary {
+  documentId: string;
+  transactionRef: string;
+  idempotencyKey?: string | null;
+  status: 'PENDING' | 'SUCCEEDED' | 'FAILED';
+  amount: number;
+  currency: string;
+  provider?: string;
+  attemptedAt: string;
+  completedAt?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface CompanyMembershipSummary {
+  id?: number | null;
+  documentId: string;
+  membershipType: MembershipType;
+  status: MembershipStatus;
+  displayName: string;
+  designation: string | null;
+  department: string | null;
+  company?: CompanySummary | null;
+  user?: {
+    id: number;
+    documentId: string | null;
+    email: string;
+    blocked: boolean;
+  } | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface CompanyInvitationSummary {
+  documentId: string;
+  email: string;
+  invitedRole: InvitableRole;
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
+  displayName: string | null;
+  designation: string | null;
+  department: string | null;
+  expiresAt: string | null;
+  acceptedAt?: string | null;
+  company?: CompanySummary | null;
+  invitedBy?: {
+    id: number;
+    documentId: string | null;
+    email: string;
+  } | null;
+  createdAt?: string | null;
+}
+
+export interface OwnershipTransferSummary {
+  documentId: string;
+  status: 'PENDING' | 'ACCEPTED' | 'CANCELLED' | 'EXPIRED' | 'REJECTED';
+  expiresAt: string;
+  respondedAt?: string | null;
+  fromMembership: CompanyMembershipSummary | null;
+  toMembership: CompanyMembershipSummary | null;
+  createdAt?: string | null;
+}
 
 export interface TeamProfileSummary {
   documentId: string | null;
@@ -16,11 +132,392 @@ export interface SanitizedUser {
   blocked: boolean;
   role: {
     id: number;
-    name: AppRoleName;
+    name: AppRoleName | string;
     type: string | null;
   } | null;
-  teamProfile: TeamProfileSummary | null;
+  teamProfile?: TeamProfileSummary | null;
+  membership?: {
+    documentId: string | null;
+    membershipType: MembershipType;
+    status: MembershipStatus;
+    displayName: string;
+    designation: string | null;
+    department: string | null;
+  } | null;
+  company?: CompanySummary | null;
 }
+
+export type TeamStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+
+export interface ProjectTeamRef {
+  documentId: string;
+  name: string;
+  status: TeamStatus;
+}
+
+export interface TeamSummary {
+  documentId: string;
+  name: string;
+  description: string | null;
+  status: TeamStatus;
+  company: CompanySummary | null;
+  members: CompanyMembershipSummary[];
+  managers: CompanyMembershipSummary[];
+  createdBy: CompanyMembershipSummary | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export type ProjectStatus = 'PLANNING' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'ARCHIVED';
+export type ProjectPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export interface ProjectSummary {
+  documentId: string;
+  name: string;
+  projectKey: string;
+  description: string | null;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  plannedStartDate: string | null;
+  targetEndDate: string | null;
+  actualStartDate: string | null;
+  actualEndDate: string | null;
+  company: CompanySummary | null;
+  teams: ProjectTeamRef[];
+  managers: CompanyMembershipSummary[];
+  createdBy: CompanyMembershipSummary | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export type AllocationStatus = 'PLANNED' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED';
+
+export interface ResourceAvailabilitySummary {
+  asOfDate: string;
+  totalAllocatedPercent: number;
+  remainingCapacityPercent: number;
+  isOverAllocated: boolean;
+  currentAllocationsCount: number;
+  activeProjectsCount: number;
+  upcomingAllocationsCount: number;
+  completedAssignmentsCount: number;
+  cancelledAssignmentsCount: number;
+}
+
+export interface ProjectAllocationSummary {
+  documentId: string;
+  responsibility: string;
+  allocationPercent: number;
+  status: AllocationStatus;
+  plannedStartDate: string;
+  plannedEndDate: string;
+  actualStartDate: string | null;
+  actualEndDate: string | null;
+  notes: string | null;
+  company?: CompanySummary | null;
+  resourceMembership?: CompanyMembershipSummary | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+    priority: ProjectPriority;
+  } | null;
+  createdByMembership?: CompanyMembershipSummary | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface AllocationOverrideAuditSummary {
+  documentId: string;
+  overrideReason: string;
+  previousTotalPercent: number;
+  newTotalPercent: number;
+  allocationPercentBefore: number;
+  allocationPercentAfter: number;
+  overriddenAt: string;
+  resource?: CompanyMembershipSummary | null;
+  manager?: CompanyMembershipSummary | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+  } | null;
+  allocationDocumentId?: string | null;
+}
+
+export interface ResourceWithAvailability extends CompanyMembershipSummary {
+  teams: ProjectTeamRef[];
+  availability: ResourceAvailabilitySummary;
+  allocations?: ProjectAllocationSummary[];
+  overrideAudits?: AllocationOverrideAuditSummary[];
+}
+
+export type V2TaskStatus = 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'COMPLETED' | 'CANCELLED';
+export type V2TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export interface TaskAssignmentSummary {
+  documentId: string;
+  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'REMOVED';
+  isCurrentFocus: boolean;
+  focusChangedAt: string | null;
+  assignedAt: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  task: {
+    documentId: string;
+    title: string;
+    status: V2TaskStatus;
+    priority: V2TaskPriority;
+    progressPercent: number;
+    plannedStartDate: string | null;
+    plannedDueDate: string | null;
+    updatedAt: string | null;
+    project: {
+      documentId: string;
+      name: string;
+      projectKey: string;
+    } | null;
+  } | null;
+  resourceMembership: CompanyMembershipSummary | null;
+  projectAllocation?: {
+    documentId: string;
+    responsibility: string;
+    allocationPercent: number;
+    status: AllocationStatus;
+    plannedStartDate: string;
+    plannedEndDate: string;
+  } | null;
+}
+
+export interface ProjectTaskSummary {
+  documentId: string;
+  title: string;
+  description: string | null;
+  status: V2TaskStatus;
+  priority: V2TaskPriority;
+  progressPercent: number;
+  plannedStartDate: string | null;
+  plannedDueDate: string | null;
+  actualStartDate: string | null;
+  actualCompletedAt: string | null;
+  company: CompanySummary | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+  } | null;
+  team: {
+    documentId: string;
+    name: string;
+    status: TeamStatus;
+  } | null;
+  createdByMembership: CompanyMembershipSummary | null;
+  assignments: Array<{
+    documentId: string;
+    status: string;
+    isCurrentFocus: boolean;
+    focusChangedAt: string | null;
+    assignedAt: string | null;
+    resourceMembership: CompanyMembershipSummary | null;
+  }>;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export type DependencyCategory = 'INTERNAL_TASK' | 'CROSS_TEAM' | 'EXTERNAL';
+export type DependencyRelationshipType =
+  | 'FINISH_TO_START'
+  | 'START_TO_START'
+  | 'FINISH_TO_FINISH'
+  | 'START_TO_FINISH';
+export type DependencyStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'DELAYED' | 'CRITICAL';
+
+export interface DependencySummary {
+  documentId: string;
+  category: DependencyCategory;
+  relationshipType: DependencyRelationshipType | null;
+  status: DependencyStatus;
+  isHoldingUpWork: boolean;
+  description: string | null;
+  externalTitle: string | null;
+  externalOwner: string | null;
+  externalReference: string | null;
+  expectedDate: string | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+  } | null;
+  dependentTask: {
+    documentId: string;
+    title: string;
+    status: V2TaskStatus;
+    team: { documentId: string; name: string } | null;
+  } | null;
+  predecessorTask: {
+    documentId: string;
+    title: string;
+    status: V2TaskStatus;
+    team: { documentId: string; name: string } | null;
+  } | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface CurrentWorkItem {
+  resource: CompanyMembershipSummary | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+  } | null;
+  responsibility: string;
+  allocationPercent: number;
+  allocationStatus: AllocationStatus;
+  currentFocusTask: {
+    assignmentDocumentId: string;
+    taskDocumentId: string;
+    title: string;
+    status: V2TaskStatus;
+    progressPercent: number;
+    focusChangedAt: string | null;
+    updatedAt: string | null;
+  } | null;
+  otherAssignedTasks: Array<{
+    assignmentDocumentId: string;
+    taskDocumentId: string;
+    title: string;
+    status: V2TaskStatus;
+    progressPercent: number;
+    updatedAt: string | null;
+  }>;
+  lastActivityAt: string | null;
+}
+
+export type DailyLogStatus = 'DRAFT' | 'SUBMITTED';
+
+export interface DailyLogSummary {
+  documentId: string;
+  updateDate: string;
+  completedWork: string;
+  plannedWork: string;
+  additionalNotes: string | null;
+  status: DailyLogStatus;
+  submittedAt: string | null;
+  isGeneral: boolean;
+  company: CompanySummary | null;
+  resourceMembership: CompanyMembershipSummary | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+  } | null;
+  relatedAssignments: Array<{
+    documentId: string;
+    status: string;
+    isCurrentFocus: boolean;
+    task: {
+      documentId: string;
+      title: string;
+      status: V2TaskStatus;
+      progressPercent: number;
+      project: {
+        documentId: string;
+        name: string;
+        projectKey: string;
+      } | null;
+    } | null;
+  }>;
+  relatedDependencies: Array<{
+    documentId: string;
+    category: DependencyCategory;
+    relationshipType: DependencyRelationshipType | null;
+    status: DependencyStatus;
+    externalTitle: string | null;
+    description: string | null;
+    project: {
+      documentId: string;
+      name: string;
+      projectKey: string;
+    } | null;
+    dependentTask: {
+      documentId: string;
+      title: string;
+      status: V2TaskStatus;
+    } | null;
+    predecessorTask: {
+      documentId: string;
+      title: string;
+      status: V2TaskStatus;
+    } | null;
+  }>;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export type KbArticleCategory =
+  | 'FRONTEND'
+  | 'BACKEND'
+  | 'DATABASE'
+  | 'DEVOPS'
+  | 'TESTING'
+  | 'DESIGN'
+  | 'DOCUMENTATION'
+  | 'OTHER';
+
+export type KbArticleStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+
+export interface KbArticleSummary {
+  documentId: string;
+  title: string;
+  slug: string;
+  summary: string | null;
+  content: string;
+  category: KbArticleCategory;
+  tags: string[];
+  status: KbArticleStatus;
+  articlePublishedAt: string | null;
+  company: CompanySummary | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+  } | null;
+  authorMembership: CompanyMembershipSummary | null;
+  relatedTask: {
+    documentId: string;
+    title: string;
+    status: V2TaskStatus;
+    project: {
+      documentId: string;
+      name: string;
+      projectKey: string;
+    } | null;
+  } | null;
+  relatedDependency: {
+    documentId: string;
+    category: DependencyCategory;
+    relationshipType: DependencyRelationshipType | null;
+    status: DependencyStatus;
+    externalTitle: string | null;
+    dependentTask: {
+      documentId: string;
+      title: string;
+    } | null;
+    predecessorTask: {
+      documentId: string;
+      title: string;
+    } | null;
+  } | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/* ---------- Legacy 1.0 Types (kept for backward compatibility) ---------- */
 
 export type TaskStatus = 'To Do' | 'In Progress' | 'Review' | 'Completed';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
@@ -168,4 +665,423 @@ export interface PaginationMeta {
   pageSize: number;
   pageCount: number;
   total: number;
+}
+
+/* ---------- Phase 7 Dashboard Types ---------- */
+
+export interface DashboardTaskLite {
+  documentId: string;
+  title: string;
+  status: V2TaskStatus;
+  priority: V2TaskPriority;
+  progressPercent: number;
+  plannedStartDate: string | null;
+  plannedDueDate: string | null;
+  actualCompletedAt: string | null;
+  isOverdue: boolean;
+  updatedAt: string | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+  } | null;
+  team: {
+    documentId: string;
+    name: string;
+  } | null;
+}
+
+export interface DashboardDependencyLite {
+  documentId: string;
+  category: DependencyCategory;
+  relationshipType: DependencyRelationshipType | null;
+  status: DependencyStatus;
+  isHoldingUpWork: boolean;
+  description: string | null;
+  externalTitle: string | null;
+  externalOwner: string | null;
+  expectedDate: string | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+  } | null;
+  dependentTask: {
+    documentId: string;
+    title: string;
+    status: V2TaskStatus;
+  } | null;
+  predecessorTask: {
+    documentId: string;
+    title: string;
+    status: V2TaskStatus;
+  } | null;
+}
+
+export interface DashboardProjectItem {
+  documentId: string;
+  name: string;
+  projectKey: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  plannedStartDate: string | null;
+  targetEndDate: string | null;
+  taskProgressPercent: number;
+  completedTaskCount: number;
+  totalTaskCount: number;
+  overdueTaskCount: number;
+  outstandingDependencyCount: number;
+  managers: CompanyMembershipSummary[];
+}
+
+export interface DashboardDailyUpdatePreview {
+  documentId: string;
+  updateDate: string;
+  status: DailyLogStatus;
+  submittedAt: string | null;
+  isGeneral: boolean;
+  completedWork: string;
+  plannedWork: string;
+  resourceMembership?: CompanyMembershipSummary | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+  } | null;
+}
+
+export interface DashboardKbArticlePreview {
+  documentId: string;
+  title: string;
+  slug: string;
+  summary: string | null;
+  category: KbArticleCategory;
+  tags: string[];
+  articlePublishedAt: string | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+  } | null;
+  authorMembership: CompanyMembershipSummary | null;
+}
+
+export interface ManagerDashboardData {
+  role: 'PRIMARY_OWNER' | 'MANAGER';
+  asOfDate: string;
+  companyOverview: {
+    company: CompanySummary | null;
+    activeTeamCount: number;
+    activeProjectCount: number;
+    activeResourceCount: number;
+    activeManagerCount: number;
+  };
+  ownerSection: {
+    subscription: {
+      documentId: string;
+      planCode: PlanCode;
+      planName: string;
+      billingCycle: BillingCycle;
+      status: SubscriptionStatus;
+      startDate: string | null;
+      expiryDate: string | null;
+    } | null;
+    recentTransactions: Array<{
+      documentId: string;
+      transactionRef: string;
+      status: string;
+      amount: number;
+      currency: string;
+      attemptedAt: string | null;
+    }>;
+    pendingOwnershipTransfers: Array<{
+      documentId: string;
+      status: string;
+      expiresAt: string | null;
+      fromMembership: CompanyMembershipSummary | null;
+      toMembership: CompanyMembershipSummary | null;
+    }>;
+  } | null;
+  projectOverview: {
+    totalProjects: number;
+    countsByStatus: Record<ProjectStatus, number>;
+    upcomingDeadlines: DashboardProjectItem[];
+    projectsWithOverdueTasks: DashboardProjectItem[];
+    items: DashboardProjectItem[];
+  };
+  resourceOverview: {
+    totalActiveResources: number;
+    resourcesWithActiveAllocations: number;
+    resourcesWithRemainingCapacity: number;
+    overAllocatedResources: number;
+    inactiveWithUnresolvedAllocations: Array<{
+      membership: CompanyMembershipSummary;
+      unresolvedAllocationCount: number;
+    }>;
+    items: Array<{
+      membership: CompanyMembershipSummary;
+      totalAllocatedPercent: number;
+      remainingCapacityPercent: number;
+      isOverAllocated: boolean;
+      currentProjects: Array<{
+        projectDocumentId: string | null;
+        projectName: string;
+        projectKey: string;
+        responsibility: string;
+        allocationPercent: number;
+        status: AllocationStatus;
+      }>;
+      currentTasksByProject: Array<{
+        projectDocumentId: string | null;
+        projectName: string;
+        projectKey: string;
+        currentFocusTask: CurrentWorkItem['currentFocusTask'];
+      }>;
+    }>;
+  };
+  taskDependencyOverview: {
+    totalActiveTasks: number;
+    tasksByStatus: Record<V2TaskStatus, number>;
+    completedTasks: number;
+    overdueTasksCount: number;
+    overdueTasks: DashboardTaskLite[];
+    blockedTasksCount: number;
+    blockedTasks: Array<
+      DashboardTaskLite & {
+        blockingDependency: DashboardDependencyLite;
+      }
+    >;
+    criticalDependenciesCount: number;
+    delayedDependenciesCount: number;
+    dependencies: DashboardDependencyLite[];
+    affectedProjects: Array<{
+      documentId: string;
+      name: string;
+      projectKey: string;
+      reasons: string[];
+    }>;
+  };
+  currentWork: CurrentWorkItem[];
+  dailyUpdatesOverview: {
+    submittedTodayCount: number;
+    recentUpdates: DashboardDailyUpdatePreview[];
+  };
+  knowledgeOverview: {
+    recentPublishedArticles: DashboardKbArticlePreview[];
+  };
+}
+
+export interface ResourceDashboardData {
+  role: 'RESOURCE';
+  asOfDate: string;
+  company: CompanySummary | null;
+  membership: CompanyMembershipSummary | null;
+  personalOverview: {
+    activeAllocationCount: number;
+    activeProjectsCount: number;
+    activeAssignedTaskCount: number;
+    inProgressTaskCount: number;
+    completedTaskCount: number;
+    overdueTaskCount: number;
+    totalAllocatedPercent: number;
+    remainingCapacityPercent: number;
+    isOverAllocated: boolean;
+  };
+  myCurrentWork: Array<{
+    allocationDocumentId: string;
+    allocationStatus: AllocationStatus;
+    allocationPercent: number;
+    responsibility: string;
+    plannedStartDate: string;
+    plannedEndDate: string;
+    project: {
+      documentId: string;
+      name: string;
+      projectKey: string;
+      status: ProjectStatus;
+    } | null;
+    currentFocusTask: {
+      assignmentDocumentId: string;
+      taskDocumentId: string;
+      title: string;
+      status: V2TaskStatus;
+      progressPercent: number;
+      plannedDueDate: string | null;
+      focusChangedAt: string | null;
+      updatedAt: string | null;
+    } | null;
+    assignedTasksCount: number;
+  }>;
+  myTasks: {
+    assignedTasks: DashboardTaskLite[];
+    inProgressTasks: DashboardTaskLite[];
+    inReviewTasks: DashboardTaskLite[];
+    completedTasks: DashboardTaskLite[];
+    upcomingDueTasks: DashboardTaskLite[];
+    overdueTasks: DashboardTaskLite[];
+  };
+  myAllocations: {
+    currentAllocations: Array<{
+      documentId: string;
+      responsibility: string;
+      allocationPercent: number;
+      status: AllocationStatus;
+      plannedStartDate: string;
+      plannedEndDate: string;
+      project: {
+        documentId: string;
+        name: string;
+        projectKey: string;
+        status: ProjectStatus;
+      } | null;
+    }>;
+    upcomingAllocations: Array<{
+      documentId: string;
+      responsibility: string;
+      allocationPercent: number;
+      status: AllocationStatus;
+      plannedStartDate: string;
+      plannedEndDate: string;
+      project: {
+        documentId: string;
+        name: string;
+        projectKey: string;
+        status: ProjectStatus;
+      } | null;
+    }>;
+    historicalAllocations: Array<{
+      documentId: string;
+      responsibility: string;
+      allocationPercent: number;
+      status: AllocationStatus;
+      plannedStartDate: string;
+      plannedEndDate: string;
+      project: {
+        documentId: string;
+        name: string;
+        projectKey: string;
+        status: ProjectStatus;
+      } | null;
+    }>;
+    summary: ResourceAvailabilitySummary;
+  };
+  myDailyUpdates: {
+    todayGeneralUpdate: DashboardDailyUpdatePreview | null;
+    todayProjectUpdates: DashboardDailyUpdatePreview[];
+    recentUpdates: DashboardDailyUpdatePreview[];
+  };
+  dependenciesAffectingWork: DashboardDependencyLite[];
+  knowledgeBase: {
+    recentPublishedArticles: DashboardKbArticlePreview[];
+  };
+}
+
+export type ProjectScheduleHealth =
+  | 'NOT_STARTED'
+  | 'ON_SCHEDULE'
+  | 'DUE_SOON'
+  | 'OVERDUE'
+  | 'COMPLETED'
+  | 'ON_HOLD'
+  | 'ARCHIVED';
+
+export interface ProjectTrackingTaskItem {
+  assignmentDocumentId: string;
+  taskDocumentId: string;
+  title: string;
+  status: V2TaskStatus;
+  priority: TaskPriority;
+  progressPercent: number;
+  plannedDueDate: string | null;
+  updatedAt: string | null;
+}
+
+export interface ProjectTrackingDailyUpdate {
+  documentId: string;
+  updateDate: string;
+  status: 'DRAFT' | 'SUBMITTED';
+  completedWork: string;
+  plannedWork: string;
+  additionalNotes: string | null;
+  submittedAt: string | null;
+  updatedAt: string | null;
+  resourceMembership: CompanyMembershipSummary | null;
+  relatedAssignments: Array<{
+    documentId: string;
+    taskDocumentId: string | null;
+    taskTitle: string;
+    taskStatus: V2TaskStatus | null;
+  }>;
+  relatedDependencies: Array<{
+    documentId: string;
+    category: DependencyCategory;
+    relationshipType: DependencyRelationshipType | null;
+    status: DependencyStatus;
+    dependentTaskTitle: string | null;
+    predecessorTaskTitle: string | null;
+    externalTitle: string | null;
+  }>;
+}
+
+export interface ProjectTrackingAllocation {
+  documentId: string;
+  responsibility: string;
+  allocationPercent: number;
+  status: AllocationStatus;
+  plannedStartDate: string;
+  plannedEndDate: string;
+  actualStartDate: string | null;
+  actualEndDate: string | null;
+}
+
+export interface ProjectTrackingActiveResource {
+  resource: CompanyMembershipSummary | null;
+  allocation: ProjectTrackingAllocation;
+  currentFocus: ProjectTrackingTaskItem | null;
+  otherAssignedTasks: ProjectTrackingTaskItem[];
+  todayDailyUpdate: ProjectTrackingDailyUpdate | null;
+}
+
+export interface ProjectTrackingOtherAllocation {
+  resource: CompanyMembershipSummary | null;
+  allocation: ProjectTrackingAllocation;
+}
+
+export interface ProjectTrackingDependencyItem extends DashboardDependencyLite {
+  affectedResources: Array<{
+    documentId: string;
+    displayName: string;
+  }>;
+}
+
+export interface ProjectTrackingData {
+  asOfDate: string;
+  project: ProjectSummary;
+  scheduleHealth: ProjectScheduleHealth;
+  taskSummary: {
+    totalTasks: number;
+    eligibleTasksCount: number;
+    progressPercent: number | null;
+    countsByStatus: Record<V2TaskStatus, number>;
+    pendingTasksCount: number;
+    inProgressTasksCount: number;
+    inReviewTasksCount: number;
+    completedTasksCount: number;
+    cancelledTasksCount: number;
+    overdueTasksCount: number;
+  };
+  tasks: DashboardTaskLite[];
+  activeResources: ProjectTrackingActiveResource[];
+  plannedAllocations: ProjectTrackingOtherAllocation[];
+  onHoldAllocations: ProjectTrackingOtherAllocation[];
+  historicalAllocations: ProjectTrackingOtherAllocation[];
+  todayDailyUpdates: ProjectTrackingDailyUpdate[];
+  dependencySummary: {
+    totalDependencies: number;
+    unresolvedCount: number;
+    criticalCount: number;
+    delayedCount: number;
+  };
+  dependencies: ProjectTrackingDependencyItem[];
 }

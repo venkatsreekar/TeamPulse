@@ -1,0 +1,76 @@
+{
+  "kind": "collectionType",
+  "collectionName": "company_invitations",
+  "info": {
+    "singularName": "company-invitation",
+    "pluralName": "company-invitations",
+    "displayName": "CompanyInvitation",
+    "description": "Company-scoped invitation for onboarding Resources or Managers"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "email": {
+      "type": "email",
+      "required": true
+    },
+    "tokenHash": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "private": true
+    },
+    "invitedRole": {
+      "type": "enumeration",
+      "enum": ["MANAGER", "RESOURCE"],
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PENDING", "ACCEPTED", "REVOKED", "EXPIRED"],
+      "default": "PENDING",
+      "required": true
+    },
+    "displayName": {
+      "type": "string",
+      "required": false,
+      "maxLength": 100
+    },
+    "designation": {
+      "type": "string",
+      "required": false,
+      "maxLength": 100
+    },
+    "department": {
+      "type": "string",
+      "required": false,
+      "maxLength": 100
+    },
+    "expiresAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "acceptedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company",
+      "inversedBy": "invitations"
+    },
+    "invitedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "acceptedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    }
+  }
+}

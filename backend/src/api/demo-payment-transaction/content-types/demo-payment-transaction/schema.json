@@ -1,0 +1,75 @@
+{
+  "kind": "collectionType",
+  "collectionName": "demo_payment_transactions",
+  "info": {
+    "singularName": "demo-payment-transaction",
+    "pluralName": "demo-payment-transactions",
+    "displayName": "DemoPaymentTransaction",
+    "description": "Demo-only simulated payment transaction record (no real card data)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company",
+      "inversedBy": "paymentTransactions"
+    },
+    "subscription": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::subscription.subscription",
+      "inversedBy": "transactions"
+    },
+    "transactionRef": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "maxLength": 120
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "required": false,
+      "unique": true,
+      "maxLength": 120
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PENDING", "SUCCEEDED", "FAILED"],
+      "default": "PENDING",
+      "required": true
+    },
+    "amount": {
+      "type": "integer",
+      "required": true,
+      "min": 0
+    },
+    "currency": {
+      "type": "string",
+      "required": true,
+      "default": "INR",
+      "maxLength": 10
+    },
+    "provider": {
+      "type": "string",
+      "required": true,
+      "default": "MOCK_DEMO_PROVIDER",
+      "maxLength": 60
+    },
+    "attemptedAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "completedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "metadata": {
+      "type": "json",
+      "required": false
+    }
+  }
+}

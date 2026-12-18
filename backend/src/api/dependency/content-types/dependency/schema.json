@@ -1,0 +1,86 @@
+{
+  "kind": "collectionType",
+  "collectionName": "dependencies",
+  "info": {
+    "singularName": "dependency",
+    "pluralName": "dependencies",
+    "displayName": "Dependency",
+    "description": "Task-to-task or external project dependency with FS/SS/FF/SF semantics"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "dependentTask": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-task.project-task"
+    },
+    "predecessorTask": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-task.project-task"
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": ["INTERNAL_TASK", "CROSS_TEAM", "EXTERNAL"],
+      "required": true
+    },
+    "relationshipType": {
+      "type": "enumeration",
+      "enum": ["FINISH_TO_START", "START_TO_START", "FINISH_TO_FINISH", "START_TO_FINISH"],
+      "required": false
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["PENDING", "IN_PROGRESS", "COMPLETED", "DELAYED", "CRITICAL"],
+      "default": "PENDING",
+      "required": true
+    },
+    "description": {
+      "type": "text",
+      "required": false
+    },
+    "externalTitle": {
+      "type": "string",
+      "required": false,
+      "maxLength": 200
+    },
+    "externalOwner": {
+      "type": "string",
+      "required": false,
+      "maxLength": 120
+    },
+    "externalReference": {
+      "type": "string",
+      "required": false,
+      "maxLength": 200
+    },
+    "expectedDate": {
+      "type": "date",
+      "required": false
+    },
+    "createdByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "dependencyUniqueKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": false
+    }
+  }
+}

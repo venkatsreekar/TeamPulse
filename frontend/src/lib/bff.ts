@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { SanitizedUser } from '@/types/teampulse';
+import type { PortalType, SanitizedUser } from '@/types/teampulse';
 import {
   getSessionCookieOptions,
   REFRESH_COOKIE_MAX_AGE_SECONDS,
@@ -88,11 +88,20 @@ export function forwardStrapiResponse<T>(
     const shouldClear =
       result.status === 401 ||
       (Boolean(options?.clearSessionOnForbidden) && result.status === 403);
-    return buildErrorResponse(
-      result.errorMessage || 'Request failed',
-      result.status,
-      shouldClear
+    const raw = result.data as Record<string, unknown> | null;
+    const response = NextResponse.json(
+      {
+        error: result.errorMessage || 'Request failed',
+        ...(raw && typeof raw.code === 'string' ? { code: raw.code } : {}),
+        ...(raw && raw.details !== undefined ? { details: raw.details } : {}),
+        ...(raw && raw.blockers !== undefined ? { blockers: raw.blockers } : {}),
+      },
+      { status: result.status }
     );
+    if (shouldClear) {
+      clearSessionCookies(response);
+    }
+    return response;
   }
   const response = NextResponse.json(result.data, { status: result.status });
   if (result.refreshedTokens?.jwt) {
@@ -118,10 +127,14 @@ export async function proxyAuthenticatedGet(
 /**
  * Authenticates credentials against Strapi and sets the HttpOnly session cookies on success.
  */
-export async function performStrapiLogin(identifier: string, password: string) {
+export async function performStrapiLogin(
+  identifier: string,
+  password: string,
+  portal: PortalType = 'manager'
+) {
   const result = await strapiServerFetch<StrapiLoginResponse>('/auth/local', {
     method: 'POST',
-    body: { identifier, password },
+    body: { identifier, password, portal },
     skipCookieAuth: true,
   });
 
@@ -137,8 +150,16 @@ export async function performStrapiLogin(identifier: string, password: string) {
     return buildErrorResponse('Your account has been deactivated by an administrator', 403);
   }
 
-  if (!result.data.user.role?.name) {
-    return buildErrorResponse('Your account does not have an assigned application role', 403);
+  const companyStatus = result.data.user.company?.status;
+  const isOwnerPending =
+    companyStatus === 'PENDING_ACTIVATION' &&
+    result.data.user.membership?.membershipType === 'PRIMARY_OWNER';
+
+  if (
+    result.data.user.membership?.status !== 'ACTIVE' ||
+    (!isOwnerPending && companyStatus !== 'ACTIVE')
+  ) {
+    return buildErrorResponse('Your company membership or workspace is inactive', 403);
   }
 
   const response = NextResponse.json({ user: result.data.user }, { status: 200 });

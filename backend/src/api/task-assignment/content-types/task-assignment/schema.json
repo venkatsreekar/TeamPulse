@@ -1,0 +1,86 @@
+{
+  "kind": "collectionType",
+  "collectionName": "task_assignments",
+  "info": {
+    "singularName": "task-assignment",
+    "pluralName": "task-assignments",
+    "displayName": "TaskAssignment",
+    "description": "Connects a Resource to a ProjectTask with per-project Current Focus tracking"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "task": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-task.project-task",
+      "inversedBy": "assignments"
+    },
+    "resourceMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "projectAllocation": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-allocation.project-allocation"
+    },
+    "assignedByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["ACTIVE", "COMPLETED", "CANCELLED", "REMOVED"],
+      "default": "ACTIVE",
+      "required": true
+    },
+    "isCurrentFocus": {
+      "type": "boolean",
+      "default": false,
+      "required": true
+    },
+    "focusChangedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "focusChangedByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "assignedAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "startedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "completedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "activeAssignmentKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": false
+    },
+    "currentFocusKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": false
+    }
+  }
+}

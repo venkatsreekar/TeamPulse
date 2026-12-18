@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
 export type AuthTabMode = 'signup' | 'login';
+export type AuthCharacterVariant = 'resource' | 'manager';
 
 type AnimationFSMState =
   | 'signup_idle'
@@ -23,6 +24,7 @@ type SegmentName =
 
 interface AuthCharacterStageProps {
   mode: AuthTabMode;
+  variant?: AuthCharacterVariant;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -66,6 +68,17 @@ interface CharacterRig {
   rightKnee: THREE.Group;
   laptopGroup: THREE.Group;
   laptopLidPivot: THREE.Group;
+  suitGroup: THREE.Group;
+  sunglassesGroup: THREE.Group;
+  suitcaseGroup: THREE.Group;
+  torsoMesh: THREE.Mesh;
+  pelvisMesh: THREE.Mesh;
+  upperArms: THREE.Mesh[];
+  forearms: THREE.Mesh[];
+  thighs: THREE.Mesh[];
+  shins: THREE.Mesh[];
+  whiteMat: THREE.MeshStandardMaterial;
+  suitMat: THREE.MeshStandardMaterial;
 }
 
 function createCharacterRig(): CharacterRig {
@@ -73,6 +86,21 @@ function createCharacterRig(): CharacterRig {
     color: 0xf8fafc,
     roughness: 0.34,
     metalness: 0.04,
+  });
+  const suitMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.48,
+    metalness: 0.08,
+  });
+  const lapelMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.42,
+    metalness: 0.12,
+  });
+  const tieMat = new THREE.MeshStandardMaterial({
+    color: 0x2563eb,
+    roughness: 0.32,
+    metalness: 0.1,
   });
   const soleMat = new THREE.MeshStandardMaterial({
     color: 0x2563eb,
@@ -93,10 +121,10 @@ function createCharacterRig(): CharacterRig {
 
   // Fuller rounded pelvis
   const pelvisGeo = new THREE.SphereGeometry(0.094, 22, 18);
-  const pelvis = new THREE.Mesh(pelvisGeo, whiteMat);
-  pelvis.scale.set(1.12, 0.72, 0.94);
-  pelvis.castShadow = true;
-  hips.add(pelvis);
+  const pelvisMesh = new THREE.Mesh(pelvisGeo, whiteMat);
+  pelvisMesh.scale.set(1.12, 0.72, 0.94);
+  pelvisMesh.castShadow = true;
+  hips.add(pelvisMesh);
 
   // Spine + compact fuller torso
   const spine = new THREE.Group();
@@ -104,12 +132,49 @@ function createCharacterRig(): CharacterRig {
   hips.add(spine);
 
   const torsoGeo = new THREE.CapsuleGeometry(0.092, 0.056, 12, 24);
-  const torso = new THREE.Mesh(torsoGeo, whiteMat);
-  torso.position.y = 0.072;
-  torso.scale.set(1.12, 1.0, 0.92);
-  torso.castShadow = true;
-  torso.receiveShadow = true;
-  spine.add(torso);
+  const torsoMesh = new THREE.Mesh(torsoGeo, whiteMat);
+  torsoMesh.position.y = 0.072;
+  torsoMesh.scale.set(1.12, 1.0, 0.92);
+  torsoMesh.castShadow = true;
+  torsoMesh.receiveShadow = true;
+  spine.add(torsoMesh);
+
+  // Executive Suit Chest Details (shirt V-front, tie, lapels, buttons)
+  const suitGroup = new THREE.Group();
+  spine.add(suitGroup);
+
+  const shirtFront = new THREE.Mesh(
+    new THREE.ConeGeometry(0.042, 0.11, 4),
+    whiteMat
+  );
+  shirtFront.position.set(0, 0.098, 0.072);
+  shirtFront.rotation.x = Math.PI;
+  shirtFront.rotation.y = Math.PI / 4;
+  shirtFront.scale.set(0.95, 1, 0.35);
+  suitGroup.add(shirtFront);
+
+  const tieKnot = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.014), tieMat);
+  tieKnot.position.set(0, 0.128, 0.088);
+  suitGroup.add(tieKnot);
+
+  const tieBlade = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.078, 4), tieMat);
+  tieBlade.position.set(0, 0.084, 0.09);
+  tieBlade.rotation.x = Math.PI;
+  tieBlade.rotation.y = Math.PI / 4;
+  tieBlade.scale.set(1, 1, 0.32);
+  suitGroup.add(tieBlade);
+
+  const leftLapel = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.092, 0.014), lapelMat);
+  leftLapel.position.set(-0.028, 0.096, 0.082);
+  leftLapel.rotation.z = -0.26;
+  suitGroup.add(leftLapel);
+
+  const rightLapel = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.092, 0.014), lapelMat);
+  rightLapel.position.set(0.028, 0.096, 0.082);
+  rightLapel.rotation.z = 0.26;
+  suitGroup.add(rightLapel);
+
+  suitGroup.visible = false;
 
   // Short tucked neck + slightly larger cute rounded head
   const neckGeo = new THREE.CylinderGeometry(0.044, 0.052, 0.024, 16);
@@ -139,6 +204,48 @@ function createCharacterRig(): CharacterRig {
   rightEye.scale.set(0.88, 1.25, 0.55);
   head.add(rightEye);
 
+  // Black Cooling Glasses (sunglasses) on head
+  const sunglassesGroup = new THREE.Group();
+  const glassFrameMat = new THREE.MeshStandardMaterial({
+    color: 0x09090b,
+    roughness: 0.22,
+    metalness: 0.45,
+  });
+  const glassLensMat = new THREE.MeshStandardMaterial({
+    color: 0x020617,
+    roughness: 0.06,
+    metalness: 0.7,
+  });
+  const leftLens = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.036, 0.012), glassLensMat);
+  leftLens.position.set(-0.044, -0.004, 0.132);
+  sunglassesGroup.add(leftLens);
+
+  const rightLens = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.036, 0.012), glassLensMat);
+  rightLens.position.set(0.044, -0.004, 0.132);
+  sunglassesGroup.add(rightLens);
+
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.009, 0.01), glassFrameMat);
+  bridge.position.set(0, 0.006, 0.134);
+  sunglassesGroup.add(bridge);
+
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.146, 0.008, 0.012), glassFrameMat);
+  topBar.position.set(0, 0.014, 0.131);
+  sunglassesGroup.add(topBar);
+
+  const leftTemple = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.095), glassFrameMat);
+  leftTemple.position.set(-0.072, 0.006, 0.085);
+  sunglassesGroup.add(leftTemple);
+
+  const rightTemple = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.095), glassFrameMat);
+  rightTemple.position.set(0.072, 0.006, 0.085);
+  sunglassesGroup.add(rightTemple);
+
+  sunglassesGroup.visible = false;
+  head.add(sunglassesGroup);
+
+  const upperArms: THREE.Mesh[] = [];
+  const forearms: THREE.Mesh[] = [];
+
   // Shorter, fuller articulated arms + plump rounded hands
   const buildArm = (side: -1 | 1) => {
     const shoulder = new THREE.Group();
@@ -150,6 +257,7 @@ function createCharacterRig(): CharacterRig {
     upperArm.position.y = -0.034;
     upperArm.castShadow = true;
     shoulder.add(upperArm);
+    upperArms.push(upperArm);
 
     const elbow = new THREE.Group();
     elbow.position.y = -0.068;
@@ -160,6 +268,7 @@ function createCharacterRig(): CharacterRig {
     forearm.position.y = -0.032;
     forearm.castShadow = true;
     elbow.add(forearm);
+    forearms.push(forearm);
 
     const handGeo = new THREE.SphereGeometry(0.034, 14, 14);
     const hand = new THREE.Mesh(handGeo, whiteMat);
@@ -173,6 +282,42 @@ function createCharacterRig(): CharacterRig {
   const leftArm = buildArm(-1);
   const rightArm = buildArm(1);
 
+  // Executive Suitcase / Briefcase attached to right hand
+  const suitcaseGroup = new THREE.Group();
+  suitcaseGroup.position.set(0.014, -0.084, 0.004);
+  const caseMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.36,
+    metalness: 0.28,
+  });
+  const claspMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    roughness: 0.22,
+    metalness: 0.8,
+  });
+  const caseHandle = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0045, 8, 16, Math.PI), caseMat);
+  caseHandle.position.set(0, 0.004, 0);
+  suitcaseGroup.add(caseHandle);
+
+  const caseBody = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.082, 0.116), caseMat);
+  caseBody.position.set(0, -0.04, 0);
+  caseBody.castShadow = true;
+  suitcaseGroup.add(caseBody);
+
+  const clasp1 = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.01, 0.014), claspMat);
+  clasp1.position.set(0, -0.012, -0.028);
+  suitcaseGroup.add(clasp1);
+
+  const clasp2 = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.01, 0.014), claspMat);
+  clasp2.position.set(0, -0.012, 0.028);
+  suitcaseGroup.add(clasp2);
+
+  suitcaseGroup.visible = false;
+  rightArm.elbow.add(suitcaseGroup);
+
+  const thighs: THREE.Mesh[] = [];
+  const shins: THREE.Mesh[] = [];
+
   // Shorter, fuller articulated legs + cute rounded boots
   const buildLeg = (side: -1 | 1) => {
     const hip = new THREE.Group();
@@ -184,6 +329,7 @@ function createCharacterRig(): CharacterRig {
     thigh.position.y = -0.028;
     thigh.castShadow = true;
     hip.add(thigh);
+    thighs.push(thigh);
 
     const knee = new THREE.Group();
     knee.position.y = -0.058;
@@ -194,6 +340,7 @@ function createCharacterRig(): CharacterRig {
     shin.position.y = -0.028;
     shin.castShadow = true;
     knee.add(shin);
+    shins.push(shin);
 
     // Cute chunky rounded boot
     const footGroup = new THREE.Group();
@@ -294,6 +441,17 @@ function createCharacterRig(): CharacterRig {
     rightKnee: rightLeg.knee,
     laptopGroup,
     laptopLidPivot,
+    suitGroup,
+    sunglassesGroup,
+    suitcaseGroup,
+    torsoMesh,
+    pelvisMesh,
+    upperArms,
+    forearms,
+    thighs,
+    shins,
+    whiteMat,
+    suitMat,
   };
 }
 
@@ -383,13 +541,24 @@ function createSharedDoor() {
   return { doorwayRoot, doorPivot };
 }
 
-export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
+export default function AuthCharacterStage({ mode, variant = 'resource' }: AuthCharacterStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const modeRef = useRef<AuthTabMode>(mode);
+  const variantRef = useRef<AuthCharacterVariant>(variant);
+  const [bossMode, setBossMode] = useState(false);
+  const bossModeRef = useRef(false);
 
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    variantRef.current = variant;
+  }, [variant]);
+
+  useEffect(() => {
+    bossModeRef.current = bossMode;
+  }, [bossMode]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -471,9 +640,9 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
 
-      // Balance character and door slightly larger inside the unchanged 42-44px container
+      // Balance character and door cleanly inside the visual stage
       const halfVisibleW = 1.88 * Math.tan((camera.fov * Math.PI) / 360) * aspect;
-      restOffsetX = clamp(halfVisibleW * 0.19, 0.44, 0.54);
+      restOffsetX = clamp(halfVisibleW * 0.42, 0.34, 0.54);
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       renderer.setPixelRatio(dpr);
@@ -576,6 +745,20 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
 
     function applyPose(dt: number, carryBlend: number, isIdle: boolean) {
       const restYaw = fsmState === 'login_idle' || fsmState === 'signup_to_login' ? -0.22 : 0.22;
+      const isManager = variantRef.current === 'manager';
+      const isBoss = isManager && bossModeRef.current;
+
+      // Apply suit attire for Manager portal; classic white mascot for Resource portal
+      const bodyMat = isManager ? rig.suitMat : rig.whiteMat;
+      rig.torsoMesh.material = bodyMat;
+      rig.pelvisMesh.material = bodyMat;
+      for (const m of rig.upperArms) m.material = bodyMat;
+      for (const m of rig.forearms) m.material = bodyMat;
+      for (const m of rig.thighs) m.material = bodyMat;
+      for (const m of rig.shins) m.material = bodyMat;
+      rig.suitGroup.visible = isManager;
+      rig.sunglassesGroup.visible = isBoss;
+      rig.suitcaseGroup.visible = isBoss;
 
       rig.root.position.set(charX, 0, charZ);
       rig.root.rotation.y = charYaw;
@@ -650,14 +833,24 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
       let rElbowX = -0.14 - Math.max(0, -stride) * 0.35;
 
       // Blend into friendly employee laptop-carrying pose
+      const hasSuitcase = variantRef.current === 'manager' && bossModeRef.current;
       if (carryBlend > 0.001) {
         lShoulderX = lerp(lShoulderX, -0.62, carryBlend);
         lShoulderZ = lerp(lShoulderZ, 0.18, carryBlend);
         lElbowX = lerp(lElbowX, -0.95, carryBlend);
 
-        rShoulderX = lerp(rShoulderX, -0.62, carryBlend);
-        rShoulderZ = lerp(rShoulderZ, -0.18, carryBlend);
-        rElbowX = lerp(rElbowX, -0.95, carryBlend);
+        if (!hasSuitcase) {
+          rShoulderX = lerp(rShoulderX, -0.62, carryBlend);
+          rShoulderZ = lerp(rShoulderZ, -0.18, carryBlend);
+          rElbowX = lerp(rElbowX, -0.95, carryBlend);
+        }
+      }
+
+      // Hold executive suitcase naturally at right side when Manager boss mode is active
+      if (hasSuitcase) {
+        rShoulderX = lerp(rShoulderX, 0.06, 0.85);
+        rShoulderZ = lerp(rShoulderZ, 0.22, 0.85);
+        rElbowX = lerp(rElbowX, -0.16, 0.85);
       }
 
       // Friendly anatomical right-hand (-X side, viewer's left) "Hi!" wave upon entering the Sign Up tab
@@ -909,11 +1102,29 @@ export default function AuthCharacterStage({ mode }: AuthCharacterStageProps) {
     };
   }, []);
 
+  const isManager = variant === 'manager';
+
   return (
     <div
       ref={containerRef}
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      role={isManager ? 'button' : undefined}
+      tabIndex={isManager ? 0 : undefined}
+      aria-label={isManager ? 'Toggle executive sunglasses and suitcase on robot' : undefined}
+      title={isManager ? (bossMode ? 'Executive mode active (click to reset)' : 'Click robot for sunglasses & suitcase') : undefined}
+      onClick={() => {
+        if (isManager) {
+          setBossMode((prev) => !prev);
+        }
+      }}
+      onKeyDown={(e) => {
+        if (isManager && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          setBossMode((prev) => !prev);
+        }
+      }}
+      className={`absolute inset-0 z-10 overflow-hidden ${
+        isManager ? 'cursor-pointer pointer-events-auto' : 'pointer-events-none'
+      }`}
     />
   );
 }

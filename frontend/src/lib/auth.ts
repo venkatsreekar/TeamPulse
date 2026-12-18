@@ -15,7 +15,16 @@ export async function getServerSessionUser(): Promise<SanitizedUser | null> {
     skipRefresh: true,
   });
 
-  if (!res.ok || !res.data || res.data.blocked || !res.data.role?.name) {
+  if (!res.ok || !res.data || res.data.blocked || res.data.membership?.status !== 'ACTIVE') {
+    return null;
+  }
+
+  const companyStatus = res.data.company?.status;
+  const isOwnerPending =
+    companyStatus === 'PENDING_ACTIVATION' &&
+    res.data.membership?.membershipType === 'PRIMARY_OWNER';
+
+  if (!isOwnerPending && companyStatus !== 'ACTIVE') {
     return null;
   }
 
