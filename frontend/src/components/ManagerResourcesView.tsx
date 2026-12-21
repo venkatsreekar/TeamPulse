@@ -4,11 +4,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { RoleIconBadge } from './Badges';
-import type { ResourceWithAvailability } from '@/types/teampulse';
+import type { ResourceWithAvailability, TeamSummary } from '@/types/teampulse';
 
 export default function ManagerResourcesView() {
   const router = useRouter();
   const [resources, setResources] = useState<ResourceWithAvailability[]>([]);
+  const [myTeams, setMyTeams] = useState<TeamSummary[]>([]);
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [addingDocId, setAddingDocId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [teamScopeFilter, setTeamScopeFilter] = useState<'ALL' | 'MINE' | 'OTHER'>('ALL');
@@ -23,17 +27,32 @@ export default function ManagerResourcesView() {
       if (statusFilter) qs.set('status', statusFilter);
       if (search.trim()) qs.set('q', search.trim());
 
-      const res = await fetch(`/api/resources?${qs.toString()}`, { cache: 'no-store' });
-      if (res.status === 401) {
+      const [res, teamsRes] = await Promise.all([
+        fetch(`/api/resources?${qs.toString()}`, { cache: 'no-store' }),
+        fetch('/api/teams?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
+      ]);
+      if (res.status === 401 || teamsRes.status === 401) {
         router.replace('/manager/login');
         router.refresh();
         return;
       }
-      const json = await res.json().catch(() => ({}));
+      const [json, teamsJson] = await Promise.all([
+        res.json().catch(() => ({})),
+        teamsRes.json().catch(() => ({})),
+      ]);
       if (!res.ok) {
         setError(json.error || 'Failed to load company resources');
       } else {
         setResources(Array.isArray(json.data) ? json.data : []);
+      }
+      if (teamsRes.ok && Array.isArray(teamsJson.data)) {
+        const activeTeams = teamsJson.data as TeamSummary[];
+        setMyTeams(activeTeams);
+        setSelectedTeamId((prev) =>
+          prev && activeTeams.some((t) => t.documentId === prev)
+            ? prev
+            : activeTeams[0]?.documentId ?? ''
+        );
       }
     } catch {
       setError('Unable to load company resources');
@@ -41,6 +60,36 @@ export default function ManagerResourcesView() {
       setLoading(false);
     }
   }, [router, search, statusFilter]);
+
+  async function handleAddToMyTeam(resource: ResourceWithAvailability) {
+    const resourceDocId = resource.documentId;
+    const team = myTeams.find((t) => t.documentId === (selectedTeamId || myTeams[0]?.documentId));
+    if (!resourceDocId || !team || addingDocId) return;
+
+    setAddingDocId(resourceDocId);
+    setError(null);
+    setFeedback(null);
+    try {
+      const currentIds = team.members.map((m) => m.documentId).filter(Boolean) as string[];
+      const nextIds = Array.from(new Set([...currentIds, resourceDocId]));
+      const res = await fetch(`/api/teams/${encodeURIComponent(team.documentId)}/members`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberDocumentIds: nextIds }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || 'Unable to add resource to team');
+        return;
+      }
+      setFeedback(`Added ${resource.displayName} to ${team.name}.`);
+      await loadResources();
+    } catch {
+      setError('Unable to add resource to team');
+    } finally {
+      setAddingDocId(null);
+    }
+  }
 
   useEffect(() => {
     void Promise.resolve().then(() => loadResources());
@@ -78,6 +127,11 @@ export default function ManagerResourcesView() {
       {error && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}
+        </div>
+      )}
+      {feedback && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {feedback}
         </div>
       )}
 
@@ -134,6 +188,20 @@ export default function ManagerResourcesView() {
               Other Teams ({otherTeamCount})
             </button>
           </div>
+        )}
+        {myTeams.length > 1 && hasOtherTeamResources && (
+          <select
+            value={selectedTeamId}
+            onChange={(e) => setSelectedTeamId(e.target.value)}
+            aria-label="Target team to add resources"
+            className="rounded-xl border border-slate-200 bg-white/85 px-3 py-2 text-xs font-semibold text-slate-700"
+          >
+            {myTeams.map((t) => (
+              <option key={t.documentId} value={t.documentId}>
+                Add to: {t.name}
+              </option>
+            ))}
+          </select>
         )}
       </div>
 
@@ -219,11 +287,25 @@ export default function ManagerResourcesView() {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                <span className="text-[11px] text-slate-400">
-                  Upcoming: {r.availability.upcomingAllocationsCount} • Completed:{' '}
-                  {r.availability.completedAssignmentsCount}
-                </span>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                {isOther && r.status === 'ACTIVE' && myTeams.length > 0 ? (
+                  <button
+                    type="button"
+                    disabled={addingDocId === r.documentId}
+                    onClick={() => void handleAddToMyTeam(r)}
+                    className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    {addingDocId === r.documentId
+                      ? 'Adding...'
+                      : `+ Add to ${myTeams.find((t) => t.documentId === selectedTeamId)?.name ?? myTeams[0].name}`}
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-400">
+                    {isMine && r.myTeamNames && r.myTeamNames.length > 0
+                      ? `In: ${r.myTeamNames.join(', ')}`
+                      : `Upcoming: ${r.availability.upcomingAllocationsCount} • Completed: ${r.availability.completedAssignmentsCount}`}
+                  </span>
+                )}
                 <Link
                   href={`/manager/resources/${r.documentId}`}
                   className="text-xs font-semibold text-blue-600 hover:underline"
