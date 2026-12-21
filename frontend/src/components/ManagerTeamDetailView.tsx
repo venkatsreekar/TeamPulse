@@ -197,37 +197,37 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
         </div>
       )}
 
-      <form
-        onSubmit={handleSaveDetails}
-        className="space-y-4 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md"
-      >
-        <h2 className="text-lg font-bold text-slate-900">Team Details</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          />
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as TeamStatus)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          >
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="INACTIVE">INACTIVE</option>
-            <option value="ARCHIVED">ARCHIVED</option>
-          </select>
-          <input
-            type="text"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Description"
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          />
-        </div>
-        {canManageTeam && (
+      {canManageTeam ? (
+        <form
+          onSubmit={handleSaveDetails}
+          className="space-y-4 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md"
+        >
+          <h2 className="text-lg font-bold text-slate-900">Team Details</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            />
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as TeamStatus)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="INACTIVE">INACTIVE</option>
+              <option value="ARCHIVED">ARCHIVED</option>
+            </select>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Enter description (optional)"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            />
+          </div>
           <button
             type="submit"
             disabled={saving}
@@ -235,69 +235,127 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
           >
             Save Details
           </button>
-        )}
-      </form>
+        </form>
+      ) : (
+        <section className="space-y-2 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-bold text-slate-900">{team.name}</h2>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+              {team.status}
+            </span>
+          </div>
+          <p className="text-sm text-slate-600">
+            {team.description || 'No description provided.'}
+          </p>
+        </section>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className="space-y-3 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md">
-          <h3 className="text-base font-bold text-slate-900">Assigned Managers ({managerIds.length})</h3>
-          <div className="max-h-56 space-y-1.5 overflow-y-auto text-sm">
-            {activeManagers.map((m) => (
-              <label key={m.documentId!} className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-indigo-50/50">
-                <input
-                  type="checkbox"
-                  checked={managerIds.includes(m.documentId!)}
-                  onChange={() => toggleId(managerIds, setManagerIds, m.documentId!)}
-                />
-                <RoleIconBadge membershipType={m.membershipType} size="xs" />
-                <span>
-                  {m.displayName} <span className="text-xs text-slate-500">({m.membershipType})</span>
-                </span>
-              </label>
-            ))}
-          </div>
-          {canManageTeam && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveManagers}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-            >
-              Save Managers
-            </button>
+          <h3 className="text-base font-bold text-slate-900">
+            Assigned Managers ({canManageTeam && currentRole === 'PRIMARY_OWNER' ? managerIds.length : team.managers.length})
+          </h3>
+          {canManageTeam && currentRole === 'PRIMARY_OWNER' ? (
+            <>
+              <div className="max-h-56 space-y-1.5 overflow-y-auto text-sm">
+                {activeManagers.map((m) => (
+                  <label key={m.documentId!} className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-indigo-50/50">
+                    <input
+                      type="checkbox"
+                      checked={managerIds.includes(m.documentId!)}
+                      onChange={() => toggleId(managerIds, setManagerIds, m.documentId!)}
+                    />
+                    <RoleIconBadge membershipType={m.membershipType} size="xs" />
+                    <span>
+                      {m.displayName} <span className="text-xs text-slate-500">({m.membershipType})</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveManagers}
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              >
+                Save Managers
+              </button>
+            </>
+          ) : (
+            <div className="space-y-1.5 text-sm">
+              {team.managers.length === 0 ? (
+                <p className="text-xs text-slate-400">No managers assigned.</p>
+              ) : (
+                team.managers.map((m) => (
+                  <div
+                    key={m.documentId ?? m.user?.email}
+                    className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                  >
+                    <RoleIconBadge membershipType={m.membershipType} size="xs" />
+                    <span className="font-medium text-slate-900">{m.displayName}</span>
+                    {m.user?.email && (
+                      <span className="text-xs text-slate-500">({m.user.email})</span>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </section>
 
         <section className="space-y-3 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md">
-          <h3 className="text-base font-bold text-slate-900">Resource Members ({memberIds.length})</h3>
-          <div className="max-h-56 space-y-1.5 overflow-y-auto text-sm">
-            {activeResources.length === 0 ? (
-              <p className="text-xs text-slate-400">No active Resources in company.</p>
-            ) : (
-              activeResources.map((m) => (
-                <label key={m.documentId!} className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-emerald-50/50">
-                  <input
-                    type="checkbox"
-                    checked={memberIds.includes(m.documentId!)}
-                    onChange={() => toggleId(memberIds, setMemberIds, m.documentId!)}
-                  />
-                  <RoleIconBadge membershipType={m.membershipType} size="xs" />
-                  <span>
-                    {m.displayName} <span className="text-xs text-slate-500">({m.user?.email})</span>
-                  </span>
-                </label>
-              ))
-            )}
-          </div>
-          {canManageTeam && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveMembers}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              Save Members
-            </button>
+          <h3 className="text-base font-bold text-slate-900">
+            Resource Members ({canManageTeam ? memberIds.length : team.members.length})
+          </h3>
+          {canManageTeam ? (
+            <>
+              <div className="max-h-56 space-y-1.5 overflow-y-auto text-sm">
+                {activeResources.length === 0 ? (
+                  <p className="text-xs text-slate-400">No active Resources in company.</p>
+                ) : (
+                  activeResources.map((m) => (
+                    <label key={m.documentId!} className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-emerald-50/50">
+                      <input
+                        type="checkbox"
+                        checked={memberIds.includes(m.documentId!)}
+                        onChange={() => toggleId(memberIds, setMemberIds, m.documentId!)}
+                      />
+                      <RoleIconBadge membershipType={m.membershipType} size="xs" />
+                      <span>
+                        {m.displayName} <span className="text-xs text-slate-500">({m.user?.email})</span>
+                      </span>
+                    </label>
+                  ))
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveMembers}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                Save Members
+              </button>
+            </>
+          ) : (
+            <div className="space-y-1.5 text-sm">
+              {team.members.length === 0 ? (
+                <p className="text-xs text-slate-400">No Resource members in this team.</p>
+              ) : (
+                team.members.map((m) => (
+                  <div
+                    key={m.documentId ?? m.user?.email}
+                    className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                  >
+                    <RoleIconBadge membershipType={m.membershipType} size="xs" />
+                    <span className="font-medium text-slate-900">{m.displayName}</span>
+                    {m.user?.email && (
+                      <span className="text-xs text-slate-500">({m.user.email})</span>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </section>
       </div>
