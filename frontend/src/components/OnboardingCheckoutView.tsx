@@ -25,6 +25,12 @@ export default function OnboardingCheckoutView({ user }: { user: SanitizedUser }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [successModal, setSuccessModal] = useState<{
+    planName: string;
+    billingCycle: string;
+    amountLabel: string;
+    transactionRef: string | null;
+  } | null>(null);
 
   const loadState = useCallback(async () => {
     setLoading(true);
@@ -139,8 +145,21 @@ export default function OnboardingCheckoutView({ user }: { user: SanitizedUser }
       }
 
       setFeedback('Demo payment succeeded and workspace is now active!');
-      router.replace('/manager/dashboard');
-      router.refresh();
+      const tx = json.data?.transaction as DemoPaymentTransactionSummary | undefined;
+      const planLabel = activePlanObj?.planName ?? subscription?.planName ?? selectedPlan;
+      const amtLabel =
+        tx && tx.currency != null && tx.amount != null
+          ? `${tx.currency} ${tx.amount}`
+          : activeCycleObj
+            ? `${activeCycleObj.currency} ${activeCycleObj.amount}`
+            : '—';
+      setSuccessModal({
+        planName: planLabel,
+        billingCycle: selectedCycle,
+        amountLabel: amtLabel,
+        transactionRef: tx?.transactionRef ?? null,
+      });
+      await loadState();
     } finally {
       setSubmitting(false);
     }
@@ -335,6 +354,84 @@ export default function OnboardingCheckoutView({ user }: { user: SanitizedUser }
             </div>
           )}
         </section>
+      )}
+
+      {successModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="payment-success-title"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+              <svg
+                className="h-8 w-8"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </div>
+            <h3 id="payment-success-title" className="mt-4 text-xl font-bold text-slate-900">
+              Payment Successful!
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Demo Payment — No real money was charged. Your workspace is now active.
+            </p>
+
+            <div className="mt-5 space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">Plan</span>
+                <span className="font-semibold text-slate-900">
+                  {successModal.planName} ({successModal.billingCycle})
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">Demo Amount</span>
+                <span className="font-semibold text-slate-900">{successModal.amountLabel}</span>
+              </div>
+              {successModal.transactionRef && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Reference</span>
+                  <span className="font-mono font-medium text-slate-700">
+                    {successModal.transactionRef}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => {
+                  setSuccessModal(null);
+                  router.replace('/manager/dashboard');
+                  router.refresh();
+                }}
+                className="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Go to Dashboard
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSuccessModal(null);
+                  router.replace('/company');
+                  router.refresh();
+                }}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Back to Company
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
