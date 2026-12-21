@@ -4,12 +4,18 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { RoleIconBadge } from './Badges';
-import type { CompanyMembershipSummary, TeamStatus, TeamSummary } from '@/types/teampulse';
+import type {
+  CompanyMembershipSummary,
+  ResourceWithAvailability,
+  TeamStatus,
+  TeamSummary,
+} from '@/types/teampulse';
 
 export default function ManagerTeamDetailView({ documentId }: { documentId: string }) {
   const router = useRouter();
   const [team, setTeam] = useState<TeamSummary | null>(null);
   const [companyMembers, setCompanyMembers] = useState<CompanyMembershipSummary[]>([]);
+  const [resourceDirectory, setResourceDirectory] = useState<ResourceWithAvailability[]>([]);
   const [currentRole, setCurrentRole] = useState<string | null>(null);
   const [currentMembershipDocId, setCurrentMembershipDocId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -26,9 +32,10 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
     setLoading(true);
     setError(null);
     try {
-      const [teamRes, memRes, meRes] = await Promise.all([
+      const [teamRes, memRes, resDirRes, meRes] = await Promise.all([
         fetch(`/api/teams/${encodeURIComponent(documentId)}`, { cache: 'no-store' }),
         fetch('/api/company/members?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
+        fetch('/api/resources?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
         fetch('/api/auth/me', { cache: 'no-store' }),
       ]);
       if (teamRes.status === 401 || memRes.status === 401) {
@@ -38,6 +45,7 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
       }
       const teamJson = await teamRes.json().catch(() => ({}));
       const memJson = await memRes.json().catch(() => ({}));
+      const resDirJson = await resDirRes.json().catch(() => ({}));
       const meJson = await meRes.json().catch(() => ({}));
       const meMembership = meJson.membership ?? meJson.user?.membership;
       if (meRes.ok && meMembership) {
@@ -57,6 +65,9 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
       setManagerIds(t.managers.map((m) => m.documentId!).filter(Boolean));
       if (memRes.ok) {
         setCompanyMembers(Array.isArray(memJson.data) ? memJson.data : []);
+      }
+      if (resDirRes.ok) {
+        setResourceDirectory(Array.isArray(resDirJson.data) ? resDirJson.data : []);
       }
     } catch {
       setError('Unable to load team details');
@@ -145,7 +156,21 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
     }
   }
 
+  const isOwner = currentRole === 'PRIMARY_OWNER';
   const activeResources = companyMembers.filter((m) => m.membershipType === 'RESOURCE' && m.documentId);
+  const resourceMetaById = new Map(
+    resourceDirectory.filter((r) => r.documentId).map((r) => [r.documentId!, r])
+  );
+  const currentTeamMemberSet = new Set(team?.members.map((m) => m.documentId!).filter(Boolean) ?? []);
+  const selectableResources = isOwner
+    ? activeResources
+    : activeResources.filter((m) => {
+        if (currentTeamMemberSet.has(m.documentId!)) return true;
+        const meta = resourceMetaById.get(m.documentId!);
+        if (!meta) return false;
+        return meta.teams.length === 0 || meta.isInMyTeam === true;
+      });
+  const hiddenOtherTeamCount = activeResources.length - selectableResources.length;
   const activeManagers = companyMembers.filter(
     (m) => (m.membershipType === 'PRIMARY_OWNER' || m.membershipType === 'MANAGER') && m.documentId
   );
@@ -311,24 +336,41 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
           {canManageTeam ? (
             <>
               <div className="max-h-56 space-y-1.5 overflow-y-auto text-sm">
-                {activeResources.length === 0 ? (
-                  <p className="text-xs text-slate-400">No active Resources in company.</p>
+                {selectableResources.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    No available or unassigned Resources right now.
+                  </p>
                 ) : (
-                  activeResources.map((m) => (
-                    <label key={m.documentId!} className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-emerald-50/50">
-                      <input
-                        type="checkbox"
-                        checked={memberIds.includes(m.documentId!)}
-                        onChange={() => toggleId(memberIds, setMemberIds, m.documentId!)}
-                      />
-                      <RoleIconBadge membershipType={m.membershipType} size="xs" />
-                      <span>
-                        {m.displayName} <span className="text-xs text-slate-500">({m.user?.email})</span>
-                      </span>
-                    </label>
-                  ))
+                  selectableResources.map((m) => {
+                    const meta = resourceMetaById.get(m.documentId!);
+                    const isUnassigned = meta && meta.teams.length === 0;
+                    return (
+                      <label key={m.documentId!} className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-emerald-50/50">
+                        <input
+                          type="checkbox"
+                          checked={memberIds.includes(m.documentId!)}
+                          onChange={() => toggleId(memberIds, setMemberIds, m.documentId!)}
+                        />
+                        <RoleIconBadge membershipType={m.membershipType} size="xs" />
+                        <span>
+                          {m.displayName}{' '}
+                          <span className="text-xs text-slate-500">({m.user?.email})</span>
+                        </span>
+                        {isUnassigned && (
+                          <span className="ml-auto rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                            New / Available
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })
                 )}
               </div>
+              {hiddenOtherTeamCount > 0 && (
+                <p className="text-[11px] text-slate-500">
+                  {hiddenOtherTeamCount} resource(s) already belong to another team. Only the Primary Owner can move or share them across teams.
+                </p>
+              )}
               <button
                 type="button"
                 disabled={saving}

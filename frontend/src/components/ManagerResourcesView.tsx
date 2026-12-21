@@ -214,8 +214,10 @@ export default function ManagerResourcesView() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {displayedResources.map((r) => {
+            const isUnassigned = r.teams.length === 0;
             const isMine = hasOtherTeamResources && r.isInMyTeam !== false;
             const isOther = hasOtherTeamResources && r.isInMyTeam === false;
+            const canQuickAdd = isOther && isUnassigned && r.status === 'ACTIVE' && myTeams.length > 0;
             return (
             <div
               key={r.documentId ?? r.user?.email}
@@ -241,9 +243,14 @@ export default function ManagerResourcesView() {
                           My Team
                         </span>
                       )}
-                      {isOther && (
+                      {isOther && !isUnassigned && (
                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200">
                           Other Team
+                        </span>
+                      )}
+                      {isOther && isUnassigned && (
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">
+                          Available
                         </span>
                       )}
                     </div>
@@ -288,7 +295,7 @@ export default function ManagerResourcesView() {
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                {isOther && r.status === 'ACTIVE' && myTeams.length > 0 ? (
+                {canQuickAdd ? (
                   <button
                     type="button"
                     disabled={addingDocId === r.documentId}

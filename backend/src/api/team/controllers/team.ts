@@ -79,6 +79,42 @@ async function resolveCompanyMemberships(
   return rows.map((r: any) => Number(r.id));
 }
 
+async function assertManagerCanAssignMembers(
+  companyId: number,
+  actorMembership: any,
+  targetTeamId: number,
+  memberIds: number[]
+): Promise<{ status: number; message: string } | null> {
+  if (actorMembership.membershipType !== 'MANAGER' || memberIds.length === 0) {
+    return null;
+  }
+
+  const allTeams = await strapi.db.query(TEAM_UID).findMany({
+    where: { company: { id: companyId }, status: { $ne: 'ARCHIVED' } },
+    populate: { members: true, managers: true },
+  });
+
+  const memberSet = new Set(memberIds.map((id) => Number(id)));
+  for (const t of allTeams as any[]) {
+    if (Number(t.id) === Number(targetTeamId)) continue;
+    const managesOtherTeam =
+      Array.isArray(t.managers) &&
+      t.managers.some((mg: any) => Number(mg.id) === Number(actorMembership.id));
+    if (managesOtherTeam) continue;
+    if (!Array.isArray(t.members)) continue;
+    for (const m of t.members) {
+      if (memberSet.has(Number(m.id))) {
+        return {
+          status: 403,
+          message: `"${m.displayName || 'Resource'}" is already assigned to another team (${t.name}). Only the Primary Owner can move or share members across teams.`,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 export default {
   async find(ctx: any) {
     const company = ctx.state.company;
@@ -307,12 +343,32 @@ export default {
       updateData.status = validateEnum(body.status, TEAM_STATUSES, 'status');
     }
     if (body.memberDocumentIds !== undefined) {
-      updateData.members = await resolveCompanyMemberships(
+      const nextMemberIds = await resolveCompanyMemberships(
         Number(company.id),
         body.memberDocumentIds,
         ['RESOURCE'],
         'memberDocumentIds'
       );
+      const memberScopeErr = await assertManagerCanAssignMembers(
+        Number(company.id),
+        actorMembership,
+        Number(existing.id),
+        nextMemberIds
+      );
+      if (memberScopeErr) {
+        ctx.status = memberScopeErr.status;
+        ctx.body = {
+          data: null,
+          error: {
+            status: memberScopeErr.status,
+            name: 'ForbiddenError',
+            message: memberScopeErr.message,
+            details: {},
+          },
+        };
+        return;
+      }
+      updateData.members = nextMemberIds;
     }
     if (body.managerDocumentIds !== undefined) {
       updateData.managers = await resolveCompanyMemberships(
@@ -399,6 +455,26 @@ export default {
       ['RESOURCE'],
       'memberDocumentIds'
     );
+
+    const memberScopeErr = await assertManagerCanAssignMembers(
+      Number(company.id),
+      actorMembership,
+      Number(existing.id),
+      memberIds
+    );
+    if (memberScopeErr) {
+      ctx.status = memberScopeErr.status;
+      ctx.body = {
+        data: null,
+        error: {
+          status: memberScopeErr.status,
+          name: 'ForbiddenError',
+          message: memberScopeErr.message,
+          details: {},
+        },
+      };
+      return;
+    }
 
     const updated = await strapi.documents(TEAM_UID).update({
       documentId: existing.documentId,
