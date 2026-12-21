@@ -98,6 +98,8 @@ export default {
 
     if (!isManagerPortalMembership(actorMembership.membershipType)) {
       where.members = { id: actorMembership.id };
+    } else if (actorMembership.membershipType === 'MANAGER') {
+      where.managers = { id: actorMembership.id };
     }
 
     const rows = await strapi.db.query(TEAM_UID).findMany({
@@ -165,7 +167,24 @@ export default {
         ? team.members.some((m: any) => Number(m.id) === Number(actorMembership.id))
         : false;
       if (!isMember) {
-        throw new ForbiddenError('You can only view teams you belong to');
+        ctx.status = 403;
+        ctx.body = {
+          data: null,
+          error: { status: 403, name: 'ForbiddenError', message: 'You can only view teams you belong to', details: {} },
+        };
+        return;
+      }
+    } else if (actorMembership.membershipType === 'MANAGER') {
+      const isAssignedManager = Array.isArray(team.managers)
+        ? team.managers.some((m: any) => Number(m.id) === Number(actorMembership.id))
+        : false;
+      if (!isAssignedManager) {
+        ctx.status = 403;
+        ctx.body = {
+          data: null,
+          error: { status: 403, name: 'ForbiddenError', message: 'You can only view teams you manage', details: {} },
+        };
+        return;
       }
     }
 

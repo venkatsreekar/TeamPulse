@@ -145,6 +145,7 @@ async function resolveCompanyManagers(companyId: number, rawDocIds: unknown): Pr
 export default {
   async find(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const { page, pageSize } = parsePagination(ctx.query);
 
     const statusFilter = typeof ctx.query?.status === 'string' ? ctx.query.status.trim() : '';
@@ -173,7 +174,16 @@ export default {
       orderBy: { createdAt: 'desc' },
     });
 
-    const filtered = rows
+    const scopedRows =
+      actorMembership.membershipType === 'MANAGER'
+        ? (rows as any[]).filter(
+            (p) =>
+              Array.isArray(p.managers) &&
+              p.managers.some((m: any) => Number(m.id) === Number(actorMembership.id))
+          )
+        : rows;
+
+    const filtered = scopedRows
       .map(sanitizeProject)
       .filter((p: any): p is NonNullable<typeof p> => Boolean(p))
       .filter((p: any) => {
@@ -221,6 +231,20 @@ export default {
 
     if (!project) {
       throw new NotFoundError('Project not found');
+    }
+
+    if (actorMembership.membershipType === 'MANAGER') {
+      const isAssignedManager =
+        Array.isArray(project.managers) &&
+        project.managers.some((m: any) => Number(m.id) === Number(actorMembership.id));
+      if (!isAssignedManager) {
+        ctx.status = 403;
+        ctx.body = {
+          data: null,
+          error: { status: 403, name: 'ForbiddenError', message: 'You can only view projects you manage', details: {} },
+        };
+        return;
+      }
     }
 
     if (!isManagerPortalMembership(actorMembership.membershipType)) {
@@ -483,6 +507,7 @@ export default {
 
   async tracking(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
     const todayKolkata = getAsiaKolkataDateString(new Date());
 
@@ -498,6 +523,20 @@ export default {
 
     if (!project) {
       throw new NotFoundError('Project not found');
+    }
+
+    if (actorMembership.membershipType === 'MANAGER') {
+      const isAssignedManager =
+        Array.isArray(project.managers) &&
+        project.managers.some((m: any) => Number(m.id) === Number(actorMembership.id));
+      if (!isAssignedManager) {
+        ctx.status = 403;
+        ctx.body = {
+          data: null,
+          error: { status: 403, name: 'ForbiddenError', message: 'You can only view projects you manage', details: {} },
+        };
+        return;
+      }
     }
 
     const [tasks, allocations, rawAssignments, dependencies, todayDailyLogs, taskIssues] = await Promise.all([

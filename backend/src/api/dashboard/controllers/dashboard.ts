@@ -300,10 +300,11 @@ export default {
       }),
       strapi.db.query(TEAM_UID).findMany({
         where: { company: { id: company.id } },
+        populate: { managers: true, members: true },
       }),
       strapi.db.query(PROJECT_UID).findMany({
         where: { company: { id: company.id } },
-        populate: { assignedManagers: { populate: ['user'] } },
+        populate: { managers: { populate: ['user'] } },
         orderBy: [{ targetEndDate: 'asc' }, { name: 'asc' }],
       }),
       strapi.db.query(ALLOCATION_UID).findMany({
@@ -386,28 +387,85 @@ export default {
 
     await pruneStaleFocusOnRead(strapi, assignments as any[]);
 
+    // Strict scoping for regular MANAGER: only their managed teams, projects, and resources
+    const scopedTeams = isOwner
+      ? (teams as any[])
+      : (teams as any[]).filter(
+          (t) =>
+            Array.isArray(t.managers) &&
+            t.managers.some((m: any) => Number(m.id) === Number(actorMembership.id))
+        );
+    const scopedProjects = isOwner
+      ? (projects as any[])
+      : (projects as any[]).filter(
+          (p) =>
+            Array.isArray(p.managers) &&
+            p.managers.some((m: any) => Number(m.id) === Number(actorMembership.id))
+        );
+    const allowedProjectIds = new Set(scopedProjects.map((p) => Number(p.id)));
+    const scopedAllocations = isOwner
+      ? (allocations as any[])
+      : (allocations as any[]).filter((a) => a.project && allowedProjectIds.has(Number(a.project.id)));
+
+    const allowedResourceIds = new Set<number>();
+    if (!isOwner) {
+      for (const t of scopedTeams) {
+        if (Array.isArray(t.members)) {
+          for (const m of t.members) allowedResourceIds.add(Number(m.id));
+        }
+      }
+      for (const a of scopedAllocations) {
+        if (a.resourceMembership?.id) allowedResourceIds.add(Number(a.resourceMembership.id));
+      }
+    }
+
+    const scopedMemberships = isOwner
+      ? (memberships as any[])
+      : (memberships as any[]).filter(
+          (m) =>
+            Number(m.id) === Number(actorMembership.id) || allowedResourceIds.has(Number(m.id))
+        );
+    const scopedTasks = isOwner
+      ? (tasks as any[])
+      : (tasks as any[]).filter((t) => t.project && allowedProjectIds.has(Number(t.project.id)));
+    const scopedAssignments = isOwner
+      ? (assignments as any[])
+      : (assignments as any[]).filter((a) => a.task?.project && allowedProjectIds.has(Number(a.task.project.id)));
+    const scopedDependencies = isOwner
+      ? (dependencies as any[])
+      : (dependencies as any[]).filter((d) => d.project && allowedProjectIds.has(Number(d.project.id)));
+    const scopedDailyLogs = isOwner
+      ? (dailyLogs as any[])
+      : (dailyLogs as any[]).filter(
+          (dl) =>
+            (dl.project && allowedProjectIds.has(Number(dl.project.id))) ||
+            (!dl.project && dl.resourceMembership?.id && allowedResourceIds.has(Number(dl.resourceMembership.id)))
+        );
+
     // Membership counts
-    const activeTeamCount = (teams as any[]).filter((t) => t.status === 'ACTIVE').length;
-    const activeResourceMemberships = (memberships as any[]).filter(
+    const activeTeamCount = scopedTeams.filter((t) => t.status === 'ACTIVE').length;
+    const activeResourceMemberships = scopedMemberships.filter(
       (m) => m.membershipType === 'RESOURCE' && m.status === 'ACTIVE'
     );
-    const inactiveResourceMemberships = (memberships as any[]).filter(
+    const inactiveResourceMemberships = scopedMemberships.filter(
       (m) => m.membershipType === 'RESOURCE' && m.status !== 'ACTIVE'
     );
-    const activeManagerCount = (memberships as any[]).filter(
-      (m) =>
-        (m.membershipType === 'MANAGER' || m.membershipType === 'PRIMARY_OWNER') &&
-        m.status === 'ACTIVE'
-    ).length;
+    const activeManagerCount = isOwner
+      ? (memberships as any[]).filter(
+          (m) =>
+            (m.membershipType === 'MANAGER' || m.membershipType === 'PRIMARY_OWNER') &&
+            m.status === 'ACTIVE'
+        ).length
+      : 1;
 
     // Tasks & Dependencies aggregation
-    const allTasks = tasks as any[];
+    const allTasks = scopedTasks;
     const tasksByStatus = countTasksByStatus(allTasks);
     const activeTaskCount =
       tasksByStatus.TODO + tasksByStatus.IN_PROGRESS + tasksByStatus.IN_REVIEW;
     const overdueTasks = allTasks.filter((t) => isOverdueTask(t, today));
 
-    const allDeps = dependencies as any[];
+    const allDeps = scopedDependencies;
     const unresolvedDeps = allDeps.filter((d) => d.status !== 'COMPLETED');
     const criticalDeps = unresolvedDeps.filter((d) => d.status === 'CRITICAL');
     const delayedDeps = unresolvedDeps.filter((d) => d.status === 'DELAYED');
@@ -453,7 +511,7 @@ export default {
       COMPLETED: 0,
       ARCHIVED: 0,
     };
-    const projectItems = (projects as any[]).map((p) => {
+    const projectItems = scopedProjects.map((p) => {
       const st = String(p.status ?? 'PLANNING');
       if (st in projectsByStatus) {
         projectsByStatus[st as keyof typeof projectsByStatus] += 1;
@@ -487,8 +545,8 @@ export default {
         completedDateUnavailableCount,
         overdueTaskCount: overdueCount,
         outstandingDependencyCount: pDeps.length,
-        managers: Array.isArray(p.assignedManagers)
-          ? p.assignedManagers.map(sanitizeCompanyMembership)
+        managers: Array.isArray(p.managers)
+          ? p.managers.map(sanitizeCompanyMembership)
           : [],
       };
     });
@@ -526,7 +584,7 @@ export default {
 
     // Group allocations by resource membership id
     const allocsByResourceId = new Map<number, any[]>();
-    for (const a of allocations as any[]) {
+    for (const a of scopedAllocations) {
       const rid = Number(a.resourceMembership?.id);
       if (!rid) continue;
       const list = allocsByResourceId.get(rid) ?? [];
@@ -535,13 +593,13 @@ export default {
     }
 
     // Current Work entries (matching /task-assignments/current-work semantics)
-    const activeAllocs = (allocations as any[]).filter((a) =>
+    const activeAllocs = scopedAllocations.filter((a) =>
       ['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status)
     );
     const currentWorkItems = activeAllocs.map((alloc) => {
       const rId = Number(alloc.resourceMembership?.id);
       const pId = Number(alloc.project?.id);
-      const matchingAssigns = (assignments as any[]).filter(
+      const matchingAssigns = scopedAssignments.filter(
         (a) => Number(a.resourceMembership?.id) === rId && Number(a.task?.project?.id) === pId
       );
       const focusAssign = matchingAssigns.find((a) => Boolean(a.isCurrentFocus)) ?? null;
@@ -647,7 +705,7 @@ export default {
       .filter(Boolean);
 
     // Daily updates & KB previews
-    const allLogs = dailyLogs as any[];
+    const allLogs = scopedDailyLogs;
     const submittedTodayCount = allLogs.filter(
       (l) => l.status === 'SUBMITTED' && l.updateDate === today
     ).length;
