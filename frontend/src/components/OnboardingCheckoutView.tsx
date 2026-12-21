@@ -170,6 +170,12 @@ export default function OnboardingCheckoutView({ user }: { user: SanitizedUser }
     activePlanObj?.cycles.find((c) => c.billingCycle === selectedCycle) ??
     activePlanObj?.cycles[0] ??
     null;
+  const isAlreadyActivePlan = Boolean(
+    subscription &&
+      subscription.status === 'ACTIVE' &&
+      subscription.planCode === selectedPlan &&
+      subscription.billingCycle === selectedCycle
+  );
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -310,20 +316,36 @@ export default function OnboardingCheckoutView({ user }: { user: SanitizedUser }
             </div>
           </div>
 
+          {isAlreadyActivePlan && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 text-xs font-semibold text-emerald-800">
+              This plan ({activePlanObj?.planName ?? subscription?.planName} — {selectedCycle}) is already active for your company. Choose a different plan or billing cycle to test another demo checkout.
+            </div>
+          )}
+
+          {error && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+              {error}
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || isAlreadyActivePlan}
               onClick={() => handleSimulateCheckout('SUCCESS')}
-              className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {submitting ? 'Simulating...' : 'Simulate Successful Payment'}
+              {submitting
+                ? 'Simulating...'
+                : isAlreadyActivePlan
+                  ? 'Plan Already Active'
+                  : 'Simulate Successful Payment'}
             </button>
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || isAlreadyActivePlan}
               onClick={() => handleSimulateCheckout('FAIL')}
-              className="rounded-xl border border-rose-300 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+              className="rounded-xl border border-rose-300 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Simulate Failed Payment
             </button>
