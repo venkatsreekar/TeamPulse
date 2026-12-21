@@ -138,7 +138,13 @@ export default function ManagerProjectsView() {
           ...(plannedStartDate ? { plannedStartDate } : {}),
           ...(targetEndDate ? { targetEndDate } : {}),
           teamDocumentIds: selectedTeams,
-          ...(selectedManagers.length > 0 ? { managerDocumentIds: selectedManagers } : {}),
+          ...(currentRole === 'PRIMARY_OWNER'
+            ? selectedManagers.length > 0
+              ? { managerDocumentIds: selectedManagers }
+              : {}
+            : currentMembershipDocId
+              ? { managerDocumentIds: [currentMembershipDocId] }
+              : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -297,39 +303,67 @@ export default function ManagerProjectsView() {
             <div>
               <p className="mb-1.5 text-xs font-semibold text-slate-700">Associate Teams</p>
               <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs">
-                {teams.length === 0 ? (
-                  <p className="text-slate-400">No active teams available.</p>
-                ) : (
-                  teams.map((t) => (
-                    <label key={t.documentId} className="flex items-center gap-2 py-0.5">
-                      <input
-                        type="checkbox"
-                        checked={selectedTeams.includes(t.documentId)}
-                        onChange={() => toggleId(selectedTeams, setSelectedTeams, t.documentId)}
-                      />
-                      <span>{t.name}</span>
-                    </label>
-                  ))
-                )}
+                {(() => {
+                  const selectableTeams =
+                    currentRole === 'PRIMARY_OWNER'
+                      ? teams
+                      : teams.filter((t) =>
+                          t.managers.some((m) => m.documentId === currentMembershipDocId)
+                        );
+                  return selectableTeams.length === 0 ? (
+                    <p className="text-slate-400">
+                      {currentRole === 'PRIMARY_OWNER'
+                        ? 'No active teams available.'
+                        : 'No active teams assigned to you.'}
+                    </p>
+                  ) : (
+                    selectableTeams.map((t) => (
+                      <label key={t.documentId} className="flex items-center gap-2 py-0.5">
+                        <input
+                          type="checkbox"
+                          checked={selectedTeams.includes(t.documentId)}
+                          onChange={() => toggleId(selectedTeams, setSelectedTeams, t.documentId)}
+                        />
+                        <span>{t.name}</span>
+                      </label>
+                    ))
+                  );
+                })()}
               </div>
             </div>
 
             <div>
               <p className="mb-1.5 text-xs font-semibold text-slate-700">Assign Managers</p>
-              <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs">
-                {managers.map((m) => (
-                  <label key={m.documentId!} className="flex items-center gap-2 py-0.5">
-                    <input
-                      type="checkbox"
-                      checked={selectedManagers.includes(m.documentId!)}
-                      onChange={() => toggleId(selectedManagers, setSelectedManagers, m.documentId!)}
-                    />
-                    <span>
-                      {m.displayName} ({m.membershipType})
-                    </span>
-                  </label>
-                ))}
-              </div>
+              {currentRole === 'PRIMARY_OWNER' ? (
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs">
+                  {managers.map((m) => (
+                    <label key={m.documentId!} className="flex items-center gap-2 py-0.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedManagers.includes(m.documentId!)}
+                        onChange={() => toggleId(selectedManagers, setSelectedManagers, m.documentId!)}
+                      />
+                      <span>
+                        {m.displayName} ({m.membershipType})
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex min-h-[44px] items-center rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-700">
+                  {(() => {
+                    const selfManager = managers.find((m) => m.documentId === currentMembershipDocId);
+                    return (
+                      <span>
+                        <span className="font-semibold text-slate-900">
+                          {selfManager?.displayName ?? 'You'}
+                        </span>{' '}
+                        (assigned automatically)
+                      </span>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
           </div>
 

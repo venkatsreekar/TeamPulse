@@ -94,7 +94,13 @@ export default function ManagerTeamsView() {
           name: name.trim(),
           description: description.trim() || null,
           memberDocumentIds: selectedResources,
-          ...(selectedManagers.length > 0 ? { managerDocumentIds: selectedManagers } : {}),
+          ...(currentRole === 'PRIMARY_OWNER'
+            ? selectedManagers.length > 0
+              ? { managerDocumentIds: selectedManagers }
+              : {}
+            : currentMembershipDocId
+              ? { managerDocumentIds: [currentMembershipDocId] }
+              : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -191,25 +197,46 @@ export default function ManagerTeamsView() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <p className="mb-1.5 text-xs font-semibold text-slate-700">Assign Managers</p>
-              <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs">
-                {activeManagers.length === 0 ? (
-                  <p className="text-slate-400">No active managers found.</p>
-                ) : (
-                  activeManagers.map((m) => (
-                    <label key={m.documentId!} className="flex items-center gap-2 rounded-md px-1 py-0.5 transition-colors hover:bg-white">
-                      <input
-                        type="checkbox"
-                        checked={selectedManagers.includes(m.documentId!)}
-                        onChange={() => toggleId(selectedManagers, setSelectedManagers, m.documentId!)}
-                      />
-                      <RoleIconBadge membershipType={m.membershipType} size="xs" />
-                      <span>
-                        {m.displayName} ({m.membershipType})
-                      </span>
-                    </label>
-                  ))
-                )}
-              </div>
+              {currentRole === 'PRIMARY_OWNER' ? (
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs">
+                  {activeManagers.length === 0 ? (
+                    <p className="text-slate-400">No active managers found.</p>
+                  ) : (
+                    activeManagers.map((m) => (
+                      <label key={m.documentId!} className="flex items-center gap-2 rounded-md px-1 py-0.5 transition-colors hover:bg-white">
+                        <input
+                          type="checkbox"
+                          checked={selectedManagers.includes(m.documentId!)}
+                          onChange={() => toggleId(selectedManagers, setSelectedManagers, m.documentId!)}
+                        />
+                        <RoleIconBadge membershipType={m.membershipType} size="xs" />
+                        <span>
+                          {m.displayName} ({m.membershipType})
+                        </span>
+                      </label>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-700">
+                  {(() => {
+                    const selfManager = activeManagers.find(
+                      (m) => m.documentId === currentMembershipDocId
+                    );
+                    return (
+                      <>
+                        <RoleIconBadge membershipType="MANAGER" size="xs" />
+                        <span>
+                          <span className="font-semibold text-slate-900">
+                            {selfManager?.displayName ?? 'You'}
+                          </span>{' '}
+                          (assigned automatically)
+                        </span>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
 
             <div>

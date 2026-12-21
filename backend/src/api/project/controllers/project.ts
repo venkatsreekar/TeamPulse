@@ -296,17 +296,12 @@ export default {
     }
 
     const teamIds = await resolveCompanyTeams(Number(company.id), body.teamDocumentIds);
-    let managerIds =
-      body.managerDocumentIds !== undefined
-        ? await resolveCompanyManagers(Number(company.id), body.managerDocumentIds)
-        : [Number(actorMembership.id)];
-
-    if (
-      actorMembership.membershipType === 'MANAGER' &&
-      !managerIds.includes(Number(actorMembership.id))
-    ) {
-      managerIds = [...managerIds, Number(actorMembership.id)];
-    }
+    const managerIds =
+      actorMembership.membershipType === 'MANAGER'
+        ? [Number(actorMembership.id)]
+        : body.managerDocumentIds !== undefined
+          ? await resolveCompanyManagers(Number(company.id), body.managerDocumentIds)
+          : [Number(actorMembership.id)];
 
     try {
       const created = await strapi.documents(PROJECT_UID).create({
