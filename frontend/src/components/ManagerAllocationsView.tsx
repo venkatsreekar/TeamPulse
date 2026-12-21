@@ -70,9 +70,10 @@ export default function ManagerAllocationsView() {
         setProjects(list.filter((p) => p.status !== 'ARCHIVED'));
       }
       if (teamRes.ok) setTeams(Array.isArray(teamJson.data) ? teamJson.data : []);
-      if (meRes.ok && meJson.user?.membership) {
-        setCurrentRole(meJson.user.membership.membershipType ?? null);
-        setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+      const meMembership = meJson.membership ?? meJson.user?.membership;
+      if (meRes.ok && meMembership) {
+        setCurrentRole(meMembership.membershipType ?? null);
+        setCurrentMembershipDocId(meMembership.documentId ?? null);
       }
     } catch {
       setError('Unable to load project assignments');

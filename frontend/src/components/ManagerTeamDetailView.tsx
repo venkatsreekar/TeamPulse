@@ -39,9 +39,10 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
       const teamJson = await teamRes.json().catch(() => ({}));
       const memJson = await memRes.json().catch(() => ({}));
       const meJson = await meRes.json().catch(() => ({}));
-      if (meRes.ok && meJson.user?.membership) {
-        setCurrentRole(meJson.user.membership.membershipType ?? null);
-        setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+      const meMembership = meJson.membership ?? meJson.user?.membership;
+      if (meRes.ok && meMembership) {
+        setCurrentRole(meMembership.membershipType ?? null);
+        setCurrentMembershipDocId(meMembership.documentId ?? null);
       }
       if (!teamRes.ok || !teamJson.data) {
         setError(teamJson.error || 'Team not found');

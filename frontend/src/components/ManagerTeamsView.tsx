@@ -53,9 +53,10 @@ export default function ManagerTeamsView() {
       const teamsJson = await teamsRes.json().catch(() => ({}));
       const memJson = await memRes.json().catch(() => ({}));
       const meJson = await meRes.json().catch(() => ({}));
-      if (meRes.ok && meJson.user?.membership) {
-        setCurrentRole(meJson.user.membership.membershipType ?? null);
-        setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+      const meMembership = meJson.membership ?? meJson.user?.membership;
+      if (meRes.ok && meMembership) {
+        setCurrentRole(meMembership.membershipType ?? null);
+        setCurrentMembershipDocId(meMembership.documentId ?? null);
       }
       if (!teamsRes.ok) {
         setError(teamsJson.error || 'Failed to load teams');
