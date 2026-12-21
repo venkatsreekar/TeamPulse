@@ -271,31 +271,40 @@ export default function ManagerAllocationsView() {
             <option value="ON_HOLD">ON_HOLD</option>
           </select>
 
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Enter notes (optional)"
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          />
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-600">Notes (optional)</span>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Enter notes (optional)"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            />
+          </label>
 
-          <input
-            type="date"
-            value={plannedStartDate}
-            onChange={(e) => setPlannedStartDate(e.target.value)}
-            required
-            aria-label="Planned Start Date"
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          />
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-600">Start Date</span>
+            <input
+              type="date"
+              value={plannedStartDate}
+              onChange={(e) => setPlannedStartDate(e.target.value)}
+              required
+              aria-label="Planned Start Date"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            />
+          </label>
 
-          <input
-            type="date"
-            value={plannedEndDate}
-            onChange={(e) => setPlannedEndDate(e.target.value)}
-            required
-            aria-label="Planned End Date"
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          />
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-600">End Date</span>
+            <input
+              type="date"
+              value={plannedEndDate}
+              onChange={(e) => setPlannedEndDate(e.target.value)}
+              required
+              aria-label="Planned End Date"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            />
+          </label>
         </div>
 
         {overrideWarning && (

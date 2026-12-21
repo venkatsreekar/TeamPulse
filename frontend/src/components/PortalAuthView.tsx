@@ -206,7 +206,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
               <TeamPulseLogo className="h-9 w-9" />
               <div>
                 <span className="block text-base font-semibold tracking-tight text-slate-900">
-                  TeamPulse 2.0
+                  Team Pulse
                 </span>
                 <span className="block text-xs font-medium text-blue-700">
                   {isManagerPortal ? 'Manager & Owner Portal' : 'Resource Workspace Portal'}
@@ -238,7 +238,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
             <div className="mb-5 flex items-center justify-between lg:hidden">
               <div className="flex items-center gap-2">
                 <TeamPulseLogo className="h-8 w-8" />
-                <span className="text-sm font-semibold text-slate-900">TeamPulse 2.0</span>
+                <span className="text-sm font-semibold text-slate-900">Team Pulse</span>
               </div>
               <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
                 {isManagerPortal ? 'Manager Portal' : 'Resource Portal'}

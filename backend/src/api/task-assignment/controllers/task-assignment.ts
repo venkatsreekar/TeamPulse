@@ -3,7 +3,7 @@ import { intervalsOverlap } from '../../../utils/allocation-capacity';
 import { getAsiaKolkataDateString } from '../../../utils/date';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
 import { pruneStaleFocusOnRead } from '../../../utils/dependency-rules';
-import { isManagerPortalMembership, sanitizeCompanyMembership } from '../../../utils/tenancy';
+import { assertCanManageProject, isManagerPortalMembership, sanitizeCompanyMembership } from '../../../utils/tenancy';
 import { assertOnlyAllowedKeys, parsePagination, requireNonEmptyString, unwrapBodyData } from '../../../utils/validation';
 
 const { ForbiddenError, NotFoundError, ValidationError } = errors;
@@ -177,7 +177,7 @@ export default {
     const [task, resource] = await Promise.all([
       strapi.db.query(TASK_UID).findOne({
         where: { documentId: taskDocId, company: { id: company.id } },
-        populate: ['project'],
+        populate: { project: { populate: { managers: true } } },
       }),
       strapi.db.query(MEMBERSHIP_UID).findOne({
         where: { documentId: resourceDocId, company: { id: company.id } },
@@ -188,6 +188,7 @@ export default {
     if (!task) {
       throw new NotFoundError('Task not found in your company');
     }
+    assertCanManageProject(ctx.state.membership, task.project);
     if (task.status === 'CANCELLED') {
       throw new ValidationError('Cannot assign Resources to a cancelled task');
     }
@@ -281,10 +282,12 @@ export default {
 
     const existing = await strapi.db.query(ASSIGNMENT_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { task: { populate: { project: { populate: { managers: true } } } } },
     });
     if (!existing) {
       throw new NotFoundError('Task assignment not found');
     }
+    assertCanManageProject(ctx.state.membership, existing.task?.project);
 
     const updated = await strapi.documents(ASSIGNMENT_UID).update({
       documentId: existing.documentId,

@@ -202,7 +202,7 @@ export default function AppShell({ user, children }: AppShellProps) {
             <TeamPulseLogo className="h-9 w-9" />
             <div>
               <span className="block text-base font-semibold tracking-tight text-slate-900">
-                TeamPulse
+                Team Pulse
               </span>
               <span className="block text-[11px] font-medium text-slate-400">
                 Internal Workspace

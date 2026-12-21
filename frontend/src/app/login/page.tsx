@@ -20,7 +20,7 @@ export default async function LoginPage() {
         <div className="flex items-center gap-3">
           <TeamPulseLogo className="h-10 w-10" />
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">TeamPulse 2.0</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">Team Pulse</h1>
             <p className="text-sm text-slate-500">Choose your authentication portal</p>
           </div>
         </div>

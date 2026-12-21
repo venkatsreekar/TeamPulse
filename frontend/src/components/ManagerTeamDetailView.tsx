@@ -10,6 +10,8 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
   const router = useRouter();
   const [team, setTeam] = useState<TeamSummary | null>(null);
   const [companyMembers, setCompanyMembers] = useState<CompanyMembershipSummary[]>([]);
+  const [currentRole, setCurrentRole] = useState<string | null>(null);
+  const [currentMembershipDocId, setCurrentMembershipDocId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<TeamStatus>('ACTIVE');
@@ -24,9 +26,10 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
     setLoading(true);
     setError(null);
     try {
-      const [teamRes, memRes] = await Promise.all([
+      const [teamRes, memRes, meRes] = await Promise.all([
         fetch(`/api/teams/${encodeURIComponent(documentId)}`, { cache: 'no-store' }),
         fetch('/api/company/members?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
+        fetch('/api/auth/me', { cache: 'no-store' }),
       ]);
       if (teamRes.status === 401 || memRes.status === 401) {
         router.replace('/manager/login');
@@ -35,6 +38,11 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
       }
       const teamJson = await teamRes.json().catch(() => ({}));
       const memJson = await memRes.json().catch(() => ({}));
+      const meJson = await meRes.json().catch(() => ({}));
+      if (meRes.ok && meJson.user?.membership) {
+        setCurrentRole(meJson.user.membership.membershipType ?? null);
+        setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+      }
       if (!teamRes.ok || !teamJson.data) {
         setError(teamJson.error || 'Team not found');
         return;
@@ -158,12 +166,24 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
     );
   }
 
+  const canManageTeam =
+    currentRole === 'PRIMARY_OWNER' ||
+    Boolean(
+      currentMembershipDocId &&
+        team.managers.some((m) => m.documentId === currentMembershipDocId)
+    );
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/manager/teams" className="text-xs font-semibold text-blue-600 hover:underline">
           ← Back to Teams
         </Link>
+        {!canManageTeam && (
+          <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+            View only (not assigned as Manager)
+          </span>
+        )}
       </div>
 
       {error && (
@@ -207,13 +227,15 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
           />
         </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          Save Details
-        </button>
+        {canManageTeam && (
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+          >
+            Save Details
+          </button>
+        )}
       </form>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -234,14 +256,16 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
               </label>
             ))}
           </div>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSaveManagers}
-            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-          >
-            Save Managers
-          </button>
+          {canManageTeam && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveManagers}
+              className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            >
+              Save Managers
+            </button>
+          )}
         </section>
 
         <section className="space-y-3 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md">
@@ -265,14 +289,16 @@ export default function ManagerTeamDetailView({ documentId }: { documentId: stri
               ))
             )}
           </div>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSaveMembers}
-            className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-          >
-            Save Members
-          </button>
+          {canManageTeam && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveMembers}
+              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              Save Members
+            </button>
+          )}
         </section>
       </div>
     </div>

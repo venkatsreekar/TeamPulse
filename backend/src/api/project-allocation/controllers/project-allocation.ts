@@ -7,7 +7,13 @@ import {
   intervalsOverlap,
   type AllocationStatus,
 } from '../../../utils/allocation-capacity';
-import { isManagerPortalMembership, sanitizeCompany, sanitizeCompanyMembership } from '../../../utils/tenancy';
+import {
+  assertCanManageProject,
+  assertCanManageResource,
+  isManagerPortalMembership,
+  sanitizeCompany,
+  sanitizeCompanyMembership,
+} from '../../../utils/tenancy';
 import { clearCurrentFocusForAllocation } from '../../../utils/dependency-rules';
 import {
   assertOnlyAllowedKeys,
@@ -223,6 +229,7 @@ export default {
       }),
       strapi.db.query(PROJECT_UID).findOne({
         where: { documentId: projectDocId, company: { id: company.id } },
+        populate: { managers: true },
       }),
     ]);
 
@@ -239,6 +246,8 @@ export default {
     if (!project) {
       throw new NotFoundError('Project not found in your company');
     }
+    assertCanManageProject(actorMembership, project);
+    await assertCanManageResource(strapi, Number(company.id), actorMembership, Number(resource.id));
     if (project.status === 'ARCHIVED') {
       throw new ValidationError('Cannot allocate Resources to an archived project');
     }
@@ -443,12 +452,16 @@ export default {
 
     const existing = await strapi.db.query(ALLOCATION_UID).findOne({
       where: { documentId, company: { id: company.id } },
-      populate: ['resourceMembership', 'project'],
+      populate: {
+        resourceMembership: true,
+        project: { populate: { managers: true } },
+      },
     });
 
     if (!existing) {
       throw new NotFoundError('Project allocation not found');
     }
+    assertCanManageProject(actorMembership, existing.project);
 
     const body = unwrapBodyData(ctx);
     if (Object.keys(body).length === 0) {
@@ -673,14 +686,17 @@ export default {
 
   async cancel(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
 
     const existing = await strapi.db.query(ALLOCATION_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { project: { populate: { managers: true } } },
     });
     if (!existing) {
       throw new NotFoundError('Project allocation not found');
     }
+    assertCanManageProject(actorMembership, existing.project);
 
     const updated = await strapi.documents(ALLOCATION_UID).update({
       documentId: existing.documentId,

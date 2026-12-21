@@ -10,6 +10,7 @@ import {
 } from '../../../utils/dependency-rules';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
 import {
+  assertCanManageProject,
   isManagerPortalMembership,
   sanitizeCompany,
   sanitizeCompanyMembership,
@@ -235,6 +236,7 @@ export default {
     const [project, dependentTask] = await Promise.all([
       strapi.db.query(PROJECT_UID).findOne({
         where: { documentId: projectDocId, company: { id: company.id } },
+        populate: { managers: true },
       }),
       strapi.db.query(TASK_UID).findOne({
         where: { documentId: dependentTaskDocId, company: { id: company.id } },
@@ -245,6 +247,7 @@ export default {
     if (!project) {
       throw new NotFoundError('Project not found in your company');
     }
+    assertCanManageProject(ctx.state.membership, project);
     if (!dependentTask || Number(dependentTask.project?.id) !== Number(project.id)) {
       throw new NotFoundError('Dependent task not found in this project');
     }
@@ -433,10 +436,12 @@ export default {
 
     const existing = await strapi.db.query(DEPENDENCY_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { project: { populate: { managers: true } } },
     });
     if (!existing) {
       throw new NotFoundError('Dependency not found');
     }
+    assertCanManageProject(ctx.state.membership, existing.project);
 
     const body = unwrapBodyData(ctx);
     if (Object.keys(body).length === 0) {

@@ -1,6 +1,7 @@
 import { errors } from '@strapi/utils';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
 import {
+  assertCanManageTeam,
   isManagerPortalMembership,
   sanitizeCompany,
   sanitizeCompanyMembership,
@@ -204,7 +205,7 @@ export default {
       'memberDocumentIds'
     );
 
-    const managerIds =
+    let managerIds =
       body.managerDocumentIds !== undefined
         ? await resolveCompanyMemberships(
             Number(company.id),
@@ -213,6 +214,13 @@ export default {
             'managerDocumentIds'
           )
         : [Number(actorMembership.id)];
+
+    if (
+      actorMembership.membershipType === 'MANAGER' &&
+      !managerIds.includes(Number(actorMembership.id))
+    ) {
+      managerIds = [...managerIds, Number(actorMembership.id)];
+    }
 
     try {
       const created = await strapi.documents(TEAM_UID).create({
@@ -248,14 +256,17 @@ export default {
 
   async update(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
 
     const existing = await strapi.db.query(TEAM_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { managers: true },
     });
     if (!existing) {
       throw new NotFoundError('Team not found');
     }
+    assertCanManageTeam(actorMembership, existing);
 
     const body = unwrapBodyData(ctx);
     if (Object.keys(body).length === 0) {
@@ -323,14 +334,17 @@ export default {
 
   async archive(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
 
     const existing = await strapi.db.query(TEAM_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { managers: true },
     });
     if (!existing) {
       throw new NotFoundError('Team not found');
     }
+    assertCanManageTeam(actorMembership, existing);
 
     const updated = await strapi.documents(TEAM_UID).update({
       documentId: existing.documentId,
@@ -350,14 +364,17 @@ export default {
 
   async updateMembers(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
 
     const existing = await strapi.db.query(TEAM_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { managers: true },
     });
     if (!existing) {
       throw new NotFoundError('Team not found');
     }
+    assertCanManageTeam(actorMembership, existing);
 
     const body = unwrapBodyData(ctx);
     assertOnlyAllowedKeys(body, ['memberDocumentIds'], 'Only memberDocumentIds is allowed');
@@ -387,14 +404,17 @@ export default {
 
   async updateManagers(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
 
     const existing = await strapi.db.query(TEAM_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { managers: true },
     });
     if (!existing) {
       throw new NotFoundError('Team not found');
     }
+    assertCanManageTeam(actorMembership, existing);
 
     const body = unwrapBodyData(ctx);
     assertOnlyAllowedKeys(body, ['managerDocumentIds'], 'Only managerDocumentIds is allowed');

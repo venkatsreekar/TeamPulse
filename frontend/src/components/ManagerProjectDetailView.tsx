@@ -47,6 +47,8 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
   const [tracking, setTracking] = useState<ProjectTrackingData | null>(null);
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [managers, setManagers] = useState<CompanyMembershipSummary[]>([]);
+  const [currentRole, setCurrentRole] = useState<string | null>(null);
+  const [currentMembershipDocId, setCurrentMembershipDocId] = useState<string | null>(null);
 
   // Project edit form state
   const [showEditForm, setShowEditForm] = useState(false);
@@ -84,10 +86,11 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
       }
       setError(null);
       try {
-        const [trackRes, teamRes, memRes] = await Promise.all([
+        const [trackRes, teamRes, memRes, meRes] = await Promise.all([
           fetch(`/api/projects/${encodeURIComponent(documentId)}/tracking`, { cache: 'no-store' }),
           fetch('/api/teams?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
           fetch('/api/company/members?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
+          fetch('/api/auth/me', { cache: 'no-store' }),
         ]);
 
         if (trackRes.status === 401 || teamRes.status === 401 || memRes.status === 401) {
@@ -99,6 +102,11 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
         const trackJson = await trackRes.json().catch(() => ({}));
         const teamJson = await teamRes.json().catch(() => ({}));
         const memJson = await memRes.json().catch(() => ({}));
+        const meJson = await meRes.json().catch(() => ({}));
+        if (meRes.ok && meJson.user?.membership) {
+          setCurrentRole(meJson.user.membership.membershipType ?? null);
+          setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+        }
 
         if (!trackRes.ok || !trackJson.data) {
           setError(trackJson.error || 'Project not found');
@@ -326,6 +334,12 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
     dependencies,
   } = tracking;
   const healthMeta = HEALTH_META[scheduleHealth] ?? HEALTH_META.ON_SCHEDULE;
+  const canManageProject =
+    currentRole === 'PRIMARY_OWNER' ||
+    Boolean(
+      currentMembershipDocId &&
+        project.managers.some((m) => m.documentId === currentMembershipDocId)
+    );
 
   return (
     <div className="space-y-6">
@@ -342,13 +356,19 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
           >
             {refreshing ? 'Refreshing...' : 'Refresh Tracking'}
           </button>
-          <button
-            type="button"
-            onClick={() => setShowEditForm((v) => !v)}
-            className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
-          >
-            {showEditForm ? 'Close Settings' : 'Edit Project Settings'}
-          </button>
+          {canManageProject ? (
+            <button
+              type="button"
+              onClick={() => setShowEditForm((v) => !v)}
+              className="rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+            >
+              {showEditForm ? 'Close Settings' : 'Edit Project Settings'}
+            </button>
+          ) : (
+            <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              View only (not assigned as Manager)
+            </span>
+          )}
         </div>
       </div>
 
@@ -444,39 +464,53 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
           />
 
           <div className="grid gap-3 sm:grid-cols-4">
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            >
-              <option value="PLANNING">PLANNING</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="ON_HOLD">ON_HOLD</option>
-              <option value="COMPLETED">COMPLETED</option>
-              <option value="ARCHIVED">ARCHIVED</option>
-            </select>
-            <select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as ProjectPriority)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            >
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
-            </select>
-            <input
-              type="date"
-              value={plannedStartDate}
-              onChange={(e) => setPlannedStartDate(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
-            <input
-              type="date"
-              value={targetEndDate}
-              onChange={(e) => setTargetEndDate(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Status</span>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="PLANNING">PLANNING</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="ON_HOLD">ON_HOLD</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="ARCHIVED">ARCHIVED</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Priority</span>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as ProjectPriority)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="LOW">LOW</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Start Date</span>
+              <input
+                type="date"
+                value={plannedStartDate}
+                onChange={(e) => setPlannedStartDate(e.target.value)}
+                aria-label="Planned Start Date"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">End Date</span>
+              <input
+                type="date"
+                value={targetEndDate}
+                onChange={(e) => setTargetEndDate(e.target.value)}
+                aria-label="Target End Date"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+            </label>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">

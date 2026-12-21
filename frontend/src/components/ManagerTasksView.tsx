@@ -188,42 +188,54 @@ export default function ManagerTasksView() {
           />
 
           <div className="grid gap-3 sm:grid-cols-4">
-            <select
-              value={teamDocId}
-              onChange={(e) => setTeamDocId(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            >
-              <option value="">Optional Team...</option>
-              {(selectedProjectObj?.teams ?? []).map((t) => (
-                <option key={t.documentId} value={t.documentId}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as V2TaskPriority)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            >
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
-            </select>
-            <input
-              type="date"
-              value={plannedStartDate}
-              onChange={(e) => setPlannedStartDate(e.target.value)}
-              aria-label="Planned Start Date"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
-            <input
-              type="date"
-              value={plannedDueDate}
-              onChange={(e) => setPlannedDueDate(e.target.value)}
-              aria-label="Planned Due Date"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Team</span>
+              <select
+                value={teamDocId}
+                onChange={(e) => setTeamDocId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Optional Team...</option>
+                {(selectedProjectObj?.teams ?? []).map((t) => (
+                  <option key={t.documentId} value={t.documentId}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Priority</span>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as V2TaskPriority)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="LOW">LOW</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Start Date</span>
+              <input
+                type="date"
+                value={plannedStartDate}
+                onChange={(e) => setPlannedStartDate(e.target.value)}
+                aria-label="Planned Start Date"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Due Date</span>
+              <input
+                type="date"
+                value={plannedDueDate}
+                onChange={(e) => setPlannedDueDate(e.target.value)}
+                aria-label="Planned Due Date"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+            </label>
           </div>
 
           <button

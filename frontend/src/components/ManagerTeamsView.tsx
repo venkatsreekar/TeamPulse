@@ -16,6 +16,8 @@ export default function ManagerTeamsView() {
   const router = useRouter();
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [members, setMembers] = useState<CompanyMembershipSummary[]>([]);
+  const [currentRole, setCurrentRole] = useState<string | null>(null);
+  const [currentMembershipDocId, setCurrentMembershipDocId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -38,9 +40,10 @@ export default function ManagerTeamsView() {
       if (statusFilter) qs.set('status', statusFilter);
       if (search.trim()) qs.set('q', search.trim());
 
-      const [teamsRes, memRes] = await Promise.all([
+      const [teamsRes, memRes, meRes] = await Promise.all([
         fetch(`/api/teams?${qs.toString()}`, { cache: 'no-store' }),
         fetch('/api/company/members?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
+        fetch('/api/auth/me', { cache: 'no-store' }),
       ]);
       if (teamsRes.status === 401 || memRes.status === 401) {
         router.replace('/manager/login');
@@ -49,6 +52,11 @@ export default function ManagerTeamsView() {
       }
       const teamsJson = await teamsRes.json().catch(() => ({}));
       const memJson = await memRes.json().catch(() => ({}));
+      const meJson = await meRes.json().catch(() => ({}));
+      if (meRes.ok && meJson.user?.membership) {
+        setCurrentRole(meJson.user.membership.membershipType ?? null);
+        setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+      }
       if (!teamsRes.ok) {
         setError(teamsJson.error || 'Failed to load teams');
       } else {
@@ -268,7 +276,14 @@ export default function ManagerTeamsView() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {teams.map((t) => (
+          {teams.map((t) => {
+            const canManage =
+              currentRole === 'PRIMARY_OWNER' ||
+              Boolean(
+                currentMembershipDocId &&
+                  t.managers.some((m) => m.documentId === currentMembershipDocId)
+              );
+            return (
             <div
               key={t.documentId}
               className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm backdrop-blur-md transition duration-150 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
@@ -301,20 +316,27 @@ export default function ManagerTeamsView() {
                   href={`/manager/teams/${t.documentId}`}
                   className="text-xs font-semibold text-blue-600 hover:underline"
                 >
-                  Manage Team →
+                  {canManage ? 'Manage Team →' : 'View Team →'}
                 </Link>
-                {t.status !== 'ARCHIVED' && (
-                  <button
-                    type="button"
-                    onClick={() => handleArchive(t.documentId, t.name)}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                  >
-                    Archive
-                  </button>
+                {!canManage ? (
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                    View only
+                  </span>
+                ) : (
+                  t.status !== 'ARCHIVED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleArchive(t.documentId, t.name)}
+                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                    >
+                      Archive
+                    </button>
+                  )
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

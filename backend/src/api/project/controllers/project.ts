@@ -9,7 +9,12 @@ import {
 import { getAsiaKolkataDateString } from '../../../utils/date';
 import { pruneStaleFocusOnRead } from '../../../utils/dependency-rules';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
-import { isManagerPortalMembership, sanitizeCompany, sanitizeCompanyMembership } from '../../../utils/tenancy';
+import {
+  assertCanManageProject,
+  isManagerPortalMembership,
+  sanitizeCompany,
+  sanitizeCompanyMembership,
+} from '../../../utils/tenancy';
 import {
   assertOnlyAllowedKeys,
   optionalNullableString,
@@ -291,10 +296,17 @@ export default {
     }
 
     const teamIds = await resolveCompanyTeams(Number(company.id), body.teamDocumentIds);
-    const managerIds =
+    let managerIds =
       body.managerDocumentIds !== undefined
         ? await resolveCompanyManagers(Number(company.id), body.managerDocumentIds)
         : [Number(actorMembership.id)];
+
+    if (
+      actorMembership.membershipType === 'MANAGER' &&
+      !managerIds.includes(Number(actorMembership.id))
+    ) {
+      managerIds = [...managerIds, Number(actorMembership.id)];
+    }
 
     try {
       const created = await strapi.documents(PROJECT_UID).create({
@@ -336,14 +348,17 @@ export default {
 
   async update(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
 
     const existing = await strapi.db.query(PROJECT_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { managers: true },
     });
     if (!existing) {
       throw new NotFoundError('Project not found');
     }
+    assertCanManageProject(actorMembership, existing);
 
     const body = unwrapBodyData(ctx);
     if (Object.keys(body).length === 0) {
@@ -441,14 +456,17 @@ export default {
 
   async archive(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
 
     const existing = await strapi.db.query(PROJECT_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { managers: true },
     });
     if (!existing) {
       throw new NotFoundError('Project not found');
     }
+    assertCanManageProject(actorMembership, existing);
 
     const updated = await strapi.documents(PROJECT_UID).update({
       documentId: existing.documentId,

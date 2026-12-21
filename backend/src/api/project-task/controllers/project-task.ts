@@ -8,6 +8,7 @@ import {
   type TaskStatus,
 } from '../../../utils/dependency-rules';
 import {
+  assertCanManageProject,
   isManagerPortalMembership,
   sanitizeCompany,
   sanitizeCompanyMembership,
@@ -240,12 +241,13 @@ export default {
 
     const project = await strapi.db.query(PROJECT_UID).findOne({
       where: { documentId: projectDocId, company: { id: company.id } },
-      populate: ['teams'],
+      populate: ['teams', 'managers'],
     });
 
     if (!project) {
       throw new NotFoundError('Project not found in your company');
     }
+    assertCanManageProject(ctx.state.membership, project);
     if (project.status === 'ARCHIVED') {
       throw new ValidationError('Cannot create tasks in an archived project');
     }
@@ -327,7 +329,7 @@ export default {
     const existing = await strapi.db.query(TASK_UID).findOne({
       where: { documentId, company: { id: company.id } },
       populate: {
-        project: { populate: ['teams'] },
+        project: { populate: ['teams', 'managers'] },
         team: true,
         assignments: { populate: ['resourceMembership'] },
       },
@@ -343,6 +345,9 @@ export default {
     }
 
     const isMgr = isManagerPortalMembership(actorMembership.membershipType);
+    if (isMgr) {
+      assertCanManageProject(actorMembership, existing.project);
+    }
     if (!isMgr) {
       const activeAssign = await strapi.db.query(ASSIGNMENT_UID).findOne({
         where: {
@@ -504,10 +509,12 @@ export default {
 
     const existing = await strapi.db.query(TASK_UID).findOne({
       where: { documentId, company: { id: company.id } },
+      populate: { project: { populate: { managers: true } } },
     });
     if (!existing) {
       throw new NotFoundError('Task not found');
     }
+    assertCanManageProject(actorMembership, existing.project);
 
     const updated = await strapi.documents(TASK_UID).update({
       documentId: existing.documentId,

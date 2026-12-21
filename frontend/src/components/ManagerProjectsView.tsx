@@ -51,6 +51,8 @@ export default function ManagerProjectsView() {
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
   const [selectedManagers, setSelectedManagers] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [currentRole, setCurrentRole] = useState<string | null>(null);
+  const [currentMembershipDocId, setCurrentMembershipDocId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -61,10 +63,11 @@ export default function ManagerProjectsView() {
       if (priorityFilter) qs.set('priority', priorityFilter);
       if (search.trim()) qs.set('q', search.trim());
 
-      const [projRes, teamRes, memRes] = await Promise.all([
+      const [projRes, teamRes, memRes, meRes] = await Promise.all([
         fetch(`/api/projects?${qs.toString()}`, { cache: 'no-store' }),
         fetch('/api/teams?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
         fetch('/api/company/members?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
+        fetch('/api/auth/me', { cache: 'no-store' }),
       ]);
 
       if (projRes.status === 401 || teamRes.status === 401 || memRes.status === 401) {
@@ -76,6 +79,11 @@ export default function ManagerProjectsView() {
       const projJson = await projRes.json().catch(() => ({}));
       const teamJson = await teamRes.json().catch(() => ({}));
       const memJson = await memRes.json().catch(() => ({}));
+      const meJson = await meRes.json().catch(() => ({}));
+      if (meRes.ok && meJson.user?.membership) {
+        setCurrentRole(meJson.user.membership.membershipType ?? null);
+        setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+      }
 
       if (!projRes.ok) {
         setError(projJson.error || 'Failed to load projects');
@@ -237,40 +245,52 @@ export default function ManagerProjectsView() {
           />
 
           <div className="grid gap-3 sm:grid-cols-4">
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            >
-              <option value="PLANNING">PLANNING</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="ON_HOLD">ON_HOLD</option>
-              <option value="COMPLETED">COMPLETED</option>
-            </select>
-            <select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as ProjectPriority)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            >
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
-            </select>
-            <input
-              type="date"
-              value={plannedStartDate}
-              onChange={(e) => setPlannedStartDate(e.target.value)}
-              aria-label="Planned Start Date"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
-            <input
-              type="date"
-              value={targetEndDate}
-              onChange={(e) => setTargetEndDate(e.target.value)}
-              aria-label="Target End Date"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Status</span>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="PLANNING">PLANNING</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="ON_HOLD">ON_HOLD</option>
+                <option value="COMPLETED">COMPLETED</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Priority</span>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as ProjectPriority)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="LOW">LOW</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">Start Date</span>
+              <input
+                type="date"
+                value={plannedStartDate}
+                onChange={(e) => setPlannedStartDate(e.target.value)}
+                aria-label="Planned Start Date"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600">End Date</span>
+              <input
+                type="date"
+                value={targetEndDate}
+                onChange={(e) => setTargetEndDate(e.target.value)}
+                aria-label="Target End Date"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+            </label>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -366,7 +386,14 @@ export default function ManagerProjectsView() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {projects.map((p) => (
+          {projects.map((p) => {
+            const canManage =
+              currentRole === 'PRIMARY_OWNER' ||
+              Boolean(
+                currentMembershipDocId &&
+                  p.managers.some((m) => m.documentId === currentMembershipDocId)
+              );
+            return (
             <div
               key={p.documentId}
               className="flex flex-col justify-between rounded-3xl border border-white/80 bg-white/85 p-5 shadow-sm backdrop-blur-md"
@@ -411,20 +438,27 @@ export default function ManagerProjectsView() {
                   href={`/manager/projects/${p.documentId}`}
                   className="text-xs font-semibold text-blue-600 hover:underline"
                 >
-                  Manage Project →
+                  {canManage ? 'Manage Project →' : 'View Project →'}
                 </Link>
-                {p.status !== 'ARCHIVED' && (
-                  <button
-                    type="button"
-                    onClick={() => handleArchive(p.documentId, p.projectKey)}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                  >
-                    Archive
-                  </button>
+                {!canManage ? (
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                    View only
+                  </span>
+                ) : (
+                  p.status !== 'ARCHIVED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleArchive(p.documentId, p.projectKey)}
+                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                    >
+                      Archive
+                    </button>
+                  )
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
