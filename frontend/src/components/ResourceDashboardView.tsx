@@ -182,10 +182,8 @@ export default function ResourceDashboardView() {
             {personalOverview.activeAssignedTaskCount}
           </p>
           <p className="mt-0.5 text-xs text-indigo-600">
-            {personalOverview.inProgressTaskCount} in progress
-            {(personalOverview.blockedTaskCount ?? 0) > 0
-              ? ` • ${personalOverview.blockedTaskCount} blocked`
-              : ''}
+            {personalOverview.inProgressTaskCount} in progress •{' '}
+            {personalOverview.blockedTaskCount ?? 0} blocked
           </p>
         </Link>
 
@@ -199,10 +197,8 @@ export default function ResourceDashboardView() {
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
             {personalOverview.completedOnTimeCount ?? 0} on time •{' '}
-            {personalOverview.completedLateCount ?? 0} late
-            {(personalOverview.completedDateUnavailableCount ?? 0) > 0
-              ? ` • ${personalOverview.completedDateUnavailableCount} date unavailable`
-              : ''}
+            {personalOverview.completedLateCount ?? 0} late •{' '}
+            {personalOverview.completedDateUnavailableCount ?? 0} date unavailable
           </p>
         </div>
 

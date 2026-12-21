@@ -723,10 +723,11 @@ async function run() {
     ownerDash.status === 200 &&
       ownerDash.json?.data?.ownerSection?.subscription?.planCode === 'PRO_DEMO' &&
       resDash.status === 200 &&
-      resDash.json?.data?.personalOverview?.totalAllocatedPercent === 110 &&
+      resDash.json?.data?.personalOverview?.activeProjectsCount === 2 &&
+      resDash.json?.data?.personalOverview?.totalAllocatedPercent === undefined &&
       logoutRes.status === 200 &&
       (afterLogoutMe.status === 401 || afterLogoutMe.status === 403),
-    `ownerPlan=${ownerDash.json?.data?.ownerSection?.subscription?.planCode}, resAlloc=${resDash.json?.data?.personalOverview?.totalAllocatedPercent}%, afterLogout=${afterLogoutMe.status}`
+    `ownerPlan=${ownerDash.json?.data?.ownerSection?.subscription?.planCode}, activeProjects=${resDash.json?.data?.personalOverview?.activeProjectsCount}, totalAllocatedPercent=${resDash.json?.data?.personalOverview?.totalAllocatedPercent}, afterLogout=${afterLogoutMe.status}`
   );
 
   const failed = checks.filter((c) => !c.pass);

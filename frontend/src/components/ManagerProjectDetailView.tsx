@@ -601,6 +601,18 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
               <div className="text-[11px] text-slate-600">Completed — date unavailable</div>
             </div>
           </div>
+          {taskSummary.completedTasksCount >
+            taskSummary.completedOnTimeCount +
+              taskSummary.completedLateCount +
+              taskSummary.completedDateUnavailableCount && (
+            <p className="mt-2 text-[11px] text-slate-500">
+              {taskSummary.completedTasksCount -
+                (taskSummary.completedOnTimeCount +
+                  taskSummary.completedLateCount +
+                  taskSummary.completedDateUnavailableCount)}{' '}
+              completed task(s) had no deadline set.
+            </p>
+          )}
           {taskSummary.cancelledTasksCount > 0 && (
             <p className="mt-2 text-[11px] text-slate-500">
               {taskSummary.cancelledTasksCount} cancelled task(s) excluded.

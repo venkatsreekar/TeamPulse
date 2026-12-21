@@ -273,7 +273,6 @@ export default {
         .select(
           'pa.id',
           'pa.document_id as documentId',
-          'pa.allocation_percent as allocationPercent',
           'pa.status',
           'pa.planned_start_date as plannedStartDate',
           'pa.planned_end_date as plannedEndDate',

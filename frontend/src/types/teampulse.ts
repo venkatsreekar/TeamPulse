@@ -511,7 +511,6 @@ export interface DailyLogSummary {
       documentId: string;
       title: string;
       status: V2TaskStatus;
-      progressPercent: number;
       project: {
         documentId: string;
         name: string;
