@@ -329,6 +329,8 @@ export interface AllocationOverrideAuditSummary {
 
 export interface ResourceWithAvailability extends CompanyMembershipSummary {
   teams: ProjectTeamRef[];
+  isInMyTeam?: boolean;
+  myTeamNames?: string[];
   availability: ResourceAvailabilitySummary;
   allocations?: ProjectAllocationSummary[];
   overrideAudits?: AllocationOverrideAuditSummary[];

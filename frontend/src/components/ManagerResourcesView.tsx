@@ -11,6 +11,7 @@ export default function ManagerResourcesView() {
   const [resources, setResources] = useState<ResourceWithAvailability[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [teamScopeFilter, setTeamScopeFilter] = useState<'ALL' | 'MINE' | 'OTHER'>('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,13 +46,25 @@ export default function ManagerResourcesView() {
     void Promise.resolve().then(() => loadResources());
   }, [loadResources]);
 
+  const hasOtherTeamResources = resources.some((r) => r.isInMyTeam === false);
+  const myTeamCount = resources.filter((r) => r.isInMyTeam !== false).length;
+  const otherTeamCount = resources.filter((r) => r.isInMyTeam === false).length;
+
+  const displayedResources = [...resources]
+    .filter((r) => {
+      if (teamScopeFilter === 'MINE') return r.isInMyTeam !== false;
+      if (teamScopeFilter === 'OTHER') return r.isInMyTeam === false;
+      return true;
+    })
+    .sort((a, b) => Number(Boolean(b.isInMyTeam)) - Number(Boolean(a.isInMyTeam)));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Resource Directory & Capacity</h2>
+          <h2 className="text-xl font-bold text-slate-900">Resource Directory</h2>
           <p className="text-xs text-slate-500">
-            Track Resource availability, current project workload, and remaining capacity.
+            Browse company resources and quickly spot members in your team.
           </p>
         </div>
         <Link
@@ -68,7 +81,7 @@ export default function ManagerResourcesView() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <input
           type="text"
           value={search}
@@ -85,31 +98,87 @@ export default function ManagerResourcesView() {
           <option value="ACTIVE">ACTIVE</option>
           <option value="INACTIVE">INACTIVE</option>
         </select>
+        {hasOtherTeamResources && (
+          <div className="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setTeamScopeFilter('ALL')}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                teamScopeFilter === 'ALL'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              All ({resources.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTeamScopeFilter('MINE')}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                teamScopeFilter === 'MINE'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-indigo-700'
+              }`}
+            >
+              My Team ({myTeamCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTeamScopeFilter('OTHER')}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                teamScopeFilter === 'OTHER'
+                  ? 'bg-slate-700 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Other Teams ({otherTeamCount})
+            </button>
+          </div>
+        )}
       </div>
 
       {loading ? (
         <div className="rounded-3xl bg-white/80 p-6 text-sm text-slate-500">Loading resources...</div>
-      ) : resources.length === 0 ? (
+      ) : displayedResources.length === 0 ? (
         <div className="rounded-3xl bg-white/80 p-8 text-center text-sm text-slate-500">
-          No Resources found in your company.
+          No Resources found matching your filters.
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {resources.map((r) => (
+          {displayedResources.map((r) => {
+            const isMine = hasOtherTeamResources && r.isInMyTeam !== false;
+            const isOther = hasOtherTeamResources && r.isInMyTeam === false;
+            return (
             <div
               key={r.documentId ?? r.user?.email}
-              className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-sm backdrop-blur-md transition duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+              className={`flex flex-col justify-between rounded-3xl border p-5 shadow-sm backdrop-blur-md transition duration-150 hover:-translate-y-0.5 hover:shadow-md ${
+                isMine
+                  ? 'border-indigo-200 bg-indigo-50/25 hover:border-indigo-400'
+                  : 'border-slate-200/80 bg-white/90 hover:border-slate-300'
+              }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <Link
-                      href={`/manager/resources/${r.documentId}`}
-                      className="inline-flex items-center gap-2 text-base font-bold text-slate-900 hover:text-blue-700"
-                    >
-                      <RoleIconBadge membershipType="RESOURCE" size="sm" />
-                      <span>{r.displayName}</span>
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/manager/resources/${r.documentId}`}
+                        className="inline-flex items-center gap-2 text-base font-bold text-slate-900 hover:text-blue-700"
+                      >
+                        <RoleIconBadge membershipType="RESOURCE" size="sm" />
+                        <span>{r.displayName}</span>
+                      </Link>
+                      {isMine && (
+                        <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                          My Team
+                        </span>
+                      )}
+                      {isOther && (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200">
+                          Other Team
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-500">{r.user?.email}</p>
                   </div>
                   <span
@@ -163,7 +232,8 @@ export default function ManagerResourcesView() {
                 </Link>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

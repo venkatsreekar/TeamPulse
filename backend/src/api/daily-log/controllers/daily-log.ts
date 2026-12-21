@@ -294,6 +294,28 @@ async function resolveAndValidateDependencies(
   return dependencies.map((d: any) => d.id);
 }
 
+async function getManagerTeamMemberIds(
+  strapi: any,
+  companyId: number,
+  managerMembershipId: number
+): Promise<number[]> {
+  const teams = await strapi.db.query('api::team.team').findMany({
+    where: {
+      company: { id: companyId },
+      managers: { id: managerMembershipId },
+    },
+    populate: { members: true },
+  });
+  const ids = new Set<number>();
+  for (const t of teams as any[]) {
+    if (!Array.isArray(t.members)) continue;
+    for (const m of t.members) {
+      if (m?.id) ids.add(Number(m.id));
+    }
+  }
+  return Array.from(ids);
+}
+
 export default {
   async find(ctx: any) {
     const company = ctx.state.company;
@@ -305,6 +327,21 @@ export default {
     };
 
     if (isManagerPortalMembership(actorMembership.membershipType)) {
+      const allowedTeamMemberIds =
+        actorMembership.membershipType === 'MANAGER'
+          ? await getManagerTeamMemberIds(strapi, company.id, actorMembership.id)
+          : null;
+
+      if (allowedTeamMemberIds !== null && allowedTeamMemberIds.length === 0) {
+        return {
+          data: [],
+          meta: {
+            pagination: { page, pageSize, pageCount: 0, total: 0 },
+            todayKolkata: getAsiaKolkataDateString(),
+          },
+        };
+      }
+
       const resourceFilter =
         typeof ctx.query?.resource === 'string' ? ctx.query.resource.trim() : '';
       if (resourceFilter) {
@@ -314,7 +351,10 @@ export default {
             company: { id: company.id },
           },
         });
-        if (!targetMembership) {
+        if (
+          !targetMembership ||
+          (allowedTeamMemberIds !== null && !allowedTeamMemberIds.includes(Number(targetMembership.id)))
+        ) {
           return {
             data: [],
             meta: {
@@ -324,6 +364,8 @@ export default {
           };
         }
         where.resourceMembership = { id: targetMembership.id };
+      } else if (allowedTeamMemberIds !== null) {
+        where.resourceMembership = { id: { $in: allowedTeamMemberIds } };
       }
     } else {
       // Resource portal: strictly scoped to own updates
@@ -418,6 +460,27 @@ export default {
       entry.resourceMembership?.id !== actorMembership.id
     ) {
       throw new ForbiddenError('You can only view your own daily updates');
+    }
+
+    if (actorMembership.membershipType === 'MANAGER') {
+      const allowedTeamMemberIds = await getManagerTeamMemberIds(
+        strapi,
+        company.id,
+        actorMembership.id
+      );
+      if (!allowedTeamMemberIds.includes(Number(entry.resourceMembership?.id))) {
+        ctx.status = 403;
+        ctx.body = {
+          data: null,
+          error: {
+            status: 403,
+            name: 'ForbiddenError',
+            message: 'You can only view daily updates from your team members',
+            details: {},
+          },
+        };
+        return;
+      }
     }
 
     return {

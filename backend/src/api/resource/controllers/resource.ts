@@ -51,6 +51,7 @@ function sanitizeAllocationForResource(a: any) {
 export default {
   async find(ctx: any) {
     const company = ctx.state.company;
+    const actorMembership = ctx.state.membership;
     const { page, pageSize } = parsePagination(ctx.query);
 
     const statusFilter = typeof ctx.query?.status === 'string' ? ctx.query.status.trim() : '';
@@ -77,7 +78,7 @@ export default {
       }),
       strapi.db.query(TEAM_UID).findMany({
         where: { company: { id: company.id } },
-        populate: ['members'],
+        populate: ['members', 'managers'],
       }),
     ]);
 
@@ -91,13 +92,25 @@ export default {
     }
 
     const teamsByResource = new Map<number, Array<{ documentId: string; name: string; status: string }>>();
+    const myTeamNamesByResource = new Map<number, string[]>();
+    const isRegularManager = actorMembership?.membershipType === 'MANAGER';
+
     for (const t of allTeams as any[]) {
+      const managesTeam =
+        isRegularManager &&
+        Array.isArray(t.managers) &&
+        t.managers.some((mg: any) => Number(mg.id) === Number(actorMembership.id));
       if (!Array.isArray(t.members)) continue;
       for (const m of t.members) {
         const mId = Number(m.id);
         const list = teamsByResource.get(mId) ?? [];
         list.push({ documentId: t.documentId, name: t.name, status: t.status });
         teamsByResource.set(mId, list);
+        if (managesTeam) {
+          const myNames = myTeamNamesByResource.get(mId) ?? [];
+          if (!myNames.includes(t.name)) myNames.push(t.name);
+          myTeamNamesByResource.set(mId, myNames);
+        }
       }
     }
 
@@ -114,9 +127,13 @@ export default {
       .map((r) => {
         const rAllocs = allocsByResource.get(Number(r.id)) ?? [];
         const availability = buildResourceAvailabilitySummary(rAllocs.map(toIntervalLike));
+        const myTeamNames = myTeamNamesByResource.get(Number(r.id)) ?? [];
+        const isInMyTeam = isRegularManager ? myTeamNames.length > 0 : true;
         return {
           ...sanitizeCompanyMembership(r),
           teams: teamsByResource.get(Number(r.id)) ?? [],
+          isInMyTeam,
+          myTeamNames,
           availability,
         };
       });
