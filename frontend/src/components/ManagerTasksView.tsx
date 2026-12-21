@@ -9,6 +9,7 @@ import type {
   ProjectTaskSummary,
   V2TaskPriority,
 } from '@/types/teampulse';
+import { TaskScheduleBadge } from './TaskScheduleBadge';
 
 export default function ManagerTasksView() {
   const router = useRouter();
@@ -276,6 +277,7 @@ export default function ManagerTasksView() {
           <option value="">All Statuses</option>
           <option value="TODO">TODO</option>
           <option value="IN_PROGRESS">IN_PROGRESS</option>
+          <option value="BLOCKED">BLOCKED</option>
           <option value="IN_REVIEW">IN_REVIEW</option>
           <option value="COMPLETED">COMPLETED</option>
           <option value="CANCELLED">CANCELLED</option>
@@ -316,9 +318,10 @@ export default function ManagerTasksView() {
                       {t.status}
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                     <span>Priority: {t.priority}</span>
-                    <span>Progress: {t.progressPercent}%</span>
+                    <span>Due: {t.plannedDueDate || '—'}</span>
+                    <TaskScheduleBadge state={t.scheduleState} label={t.scheduleStateLabel} />
                     <span>Assignees: {t.assignments.filter((a) => a.status === 'ACTIVE').length}</span>
                   </div>
                   {activeDeps.length > 0 && (

@@ -1,10 +1,12 @@
 import { errors } from '@strapi/utils';
 import {
   addCalendarDays,
+  computeTaskScheduleState,
   countTasksByStatus,
   formatDependencyLite,
   formatTaskLite,
   isOverdueTask,
+  TASK_SCHEDULE_STATE_LABELS,
 } from '../../../utils/dashboard-helpers';
 import { getAsiaKolkataDateString } from '../../../utils/date';
 import { pruneStaleFocusOnRead } from '../../../utils/dependency-rules';
@@ -498,7 +500,7 @@ export default {
       throw new NotFoundError('Project not found');
     }
 
-    const [tasks, allocations, rawAssignments, dependencies, todayDailyLogs] = await Promise.all([
+    const [tasks, allocations, rawAssignments, dependencies, todayDailyLogs, taskIssues] = await Promise.all([
       strapi.db.query('api::project-task.project-task').findMany({
         where: { company: { id: company.id }, project: { id: project.id } },
         populate: { team: true },
@@ -552,6 +554,17 @@ export default {
         },
         orderBy: [{ updatedAt: 'desc' }],
       }),
+      strapi.db.query('api::task-issue.task-issue').findMany({
+        where: { company: { id: company.id }, project: { id: project.id } },
+        populate: {
+          task: true,
+          reportedByMembership: { populate: { user: true } },
+          assignedToMembership: { populate: { user: true } },
+          resolvedByMembership: { populate: { user: true } },
+          comments: true,
+        },
+        orderBy: [{ updatedAt: 'desc' }],
+      }),
     ]);
 
     const projectAssignments = (rawAssignments as any[]).filter(
@@ -560,19 +573,16 @@ export default {
     await pruneStaleFocusOnRead(strapi, projectAssignments);
     const assignments = projectAssignments;
 
-    // 1. Task summary & task-based progress calculation
+    // 1. Task summary & count-based completion + deadline states (no percentages)
     const countsByStatus = countTasksByStatus(tasks as any[]);
     const eligibleTasks = (tasks as any[]).filter((t) => t.status !== 'CANCELLED');
-    const progressPercent =
-      eligibleTasks.length === 0
-        ? null
-        : Math.round(
-            eligibleTasks.reduce((sum, t) => {
-              if (t.status === 'COMPLETED') return sum + 100;
-              const pct = Number(t.progressPercent ?? 0);
-              return sum + Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
-            }, 0) / eligibleTasks.length
-          );
+    const scheduleStates = (tasks as any[]).map((t) => computeTaskScheduleState(t, todayKolkata));
+    const completedOnTimeCount = scheduleStates.filter((s) => s === 'COMPLETED_ON_TIME').length;
+    const completedLateCount = scheduleStates.filter((s) => s === 'COMPLETED_LATE').length;
+    const completedDateUnavailableCount = scheduleStates.filter(
+      (s) => s === 'COMPLETED_DATE_UNAVAILABLE'
+    ).length;
+    const dueSoonTasksCount = scheduleStates.filter((s) => s === 'DUE_SOON').length;
     const overdueTasksCount = (tasks as any[]).filter((t) => isOverdueTask(t, todayKolkata)).length;
 
     // 2. Schedule / timeline health indicator
@@ -636,14 +646,17 @@ export default {
         String(a.projectAllocation?.plannedStartDate ?? '') <= todayKolkata &&
         String(a.projectAllocation?.plannedEndDate ?? '') >= todayKolkata;
 
+      const taskState = computeTaskScheduleState(a.task, todayKolkata);
       const taskShape = {
         assignmentDocumentId: a.documentId,
         taskDocumentId: a.task.documentId,
         title: a.task.title,
         status: a.task.status,
         priority: a.task.priority,
-        progressPercent: Number(a.task.progressPercent ?? 0),
         plannedDueDate: a.task.plannedDueDate ?? null,
+        actualCompletedAt: a.task.actualCompletedAt ?? null,
+        scheduleState: taskState,
+        scheduleStateLabel: TASK_SCHEDULE_STATE_LABELS[taskState],
         updatedAt: a.task.updatedAt ?? a.updatedAt ?? null,
       };
 
@@ -716,7 +729,6 @@ export default {
       const allocationInfo = {
         documentId: alloc.documentId,
         responsibility: alloc.responsibility,
-        allocationPercent: Number(alloc.allocationPercent ?? 0),
         status: alloc.status,
         plannedStartDate: alloc.plannedStartDate,
         plannedEndDate: alloc.plannedEndDate,
@@ -769,6 +781,40 @@ export default {
     const criticalDependenciesCount = formattedDeps.filter((d) => d.status === 'CRITICAL').length;
     const delayedDependenciesCount = formattedDeps.filter((d) => d.status === 'DELAYED').length;
 
+    const formattedIssues = (taskIssues as any[]).map((iss) => ({
+      documentId: iss.documentId,
+      title: String(iss.title ?? ''),
+      description: String(iss.description ?? ''),
+      category: String(iss.category ?? 'TECHNICAL'),
+      severity: String(iss.severity ?? 'MEDIUM'),
+      status: String(iss.status ?? 'OPEN'),
+      resolutionSummary: iss.resolutionSummary ?? null,
+      acknowledgedAt: iss.acknowledgedAt ?? null,
+      resolvedAt: iss.resolvedAt ?? null,
+      task: iss.task
+        ? {
+            documentId: iss.task.documentId,
+            title: iss.task.title,
+            status: iss.task.status,
+          }
+        : null,
+      reportedBy: iss.reportedByMembership
+        ? sanitizeCompanyMembership(iss.reportedByMembership)
+        : null,
+      assignedTo: iss.assignedToMembership
+        ? sanitizeCompanyMembership(iss.assignedToMembership)
+        : null,
+      resolvedBy: iss.resolvedByMembership
+        ? sanitizeCompanyMembership(iss.resolvedByMembership)
+        : null,
+      commentsCount: Array.isArray(iss.comments) ? iss.comments.length : 0,
+      createdAt: iss.createdAt ?? null,
+      updatedAt: iss.updatedAt ?? null,
+    }));
+    const openIssuesCount = formattedIssues.filter(
+      (i) => i.status === 'OPEN' || i.status === 'ACKNOWLEDGED' || i.status === 'IN_PROGRESS'
+    ).length;
+
     ctx.body = {
       data: {
         asOfDate: todayKolkata,
@@ -777,13 +823,17 @@ export default {
         taskSummary: {
           totalTasks: tasks.length,
           eligibleTasksCount: eligibleTasks.length,
-          progressPercent,
           countsByStatus,
           pendingTasksCount: countsByStatus.TODO,
           inProgressTasksCount: countsByStatus.IN_PROGRESS,
+          blockedTasksCount: countsByStatus.BLOCKED,
           inReviewTasksCount: countsByStatus.IN_REVIEW,
           completedTasksCount: countsByStatus.COMPLETED,
           cancelledTasksCount: countsByStatus.CANCELLED,
+          completedOnTimeCount,
+          completedLateCount,
+          completedDateUnavailableCount,
+          dueSoonTasksCount,
           overdueTasksCount,
         },
         tasks: (tasks as any[]).map((t) => formatTaskLite(t, todayKolkata)),
@@ -799,6 +849,22 @@ export default {
           delayedCount: delayedDependenciesCount,
         },
         dependencies: formattedDeps,
+        issueSummary: {
+          totalIssues: formattedIssues.length,
+          unresolvedCount: openIssuesCount,
+          openCount: formattedIssues.filter((i) => i.status === 'OPEN').length,
+          acknowledgedCount: formattedIssues.filter((i) => i.status === 'ACKNOWLEDGED').length,
+          inProgressCount: formattedIssues.filter((i) => i.status === 'IN_PROGRESS').length,
+          resolvedCount: formattedIssues.filter((i) => i.status === 'RESOLVED').length,
+          closedCount: formattedIssues.filter((i) => i.status === 'CLOSED').length,
+          criticalCount: formattedIssues.filter(
+            (i) =>
+              i.severity === 'CRITICAL' &&
+              i.status !== 'RESOLVED' &&
+              i.status !== 'CLOSED'
+          ).length,
+        },
+        taskIssues: formattedIssues,
       },
     };
   },

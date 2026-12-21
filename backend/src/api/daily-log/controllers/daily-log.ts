@@ -83,7 +83,6 @@ function sanitizeDailyLog(entry: any) {
                 documentId: a.task.documentId,
                 title: a.task.title,
                 status: a.task.status,
-                progressPercent: a.task.progressPercent ?? 0,
                 project: a.task.project
                   ? {
                       documentId: a.task.project.documentId,

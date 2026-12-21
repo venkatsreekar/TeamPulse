@@ -23,7 +23,7 @@ export interface AllocationIntervalLike {
   projectName?: string | null;
   projectKey?: string | null;
   responsibility?: string;
-  allocationPercent: number;
+  allocationPercent?: number;
   status: string;
   plannedStartDate: string;
   plannedEndDate: string;
@@ -103,8 +103,6 @@ export function computeOverlappingCapacity(
 export function buildResourceAvailabilitySummary(allocations: AllocationIntervalLike[]) {
   const today = getAsiaKolkataDateString();
 
-  const currentCapacity = computeOverlappingCapacity(allocations, today, today);
-
   const activeProjects = allocations.filter(
     (a) =>
       a.status === 'ACTIVE' &&
@@ -122,10 +120,7 @@ export function buildResourceAvailabilitySummary(allocations: AllocationInterval
 
   return {
     asOfDate: today,
-    totalAllocatedPercent: currentCapacity.peakAllocatedPercent,
-    remainingCapacityPercent: currentCapacity.remainingCapacityPercent,
-    isOverAllocated: currentCapacity.peakAllocatedPercent > 100,
-    currentAllocationsCount: currentCapacity.overlappingAllocations.length,
+    currentAllocationsCount: activeProjects.length,
     activeProjectsCount: activeProjects.length,
     upcomingAllocationsCount: upcomingAllocations.length,
     completedAssignmentsCount: completedAssignments.length,

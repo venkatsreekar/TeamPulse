@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { TaskAssignmentSummary } from '@/types/teampulse';
+import { TaskScheduleBadge } from './TaskScheduleBadge';
 
 export default function ResourceTasksView() {
   const router = useRouter();
@@ -145,9 +146,17 @@ export default function ResourceTasksView() {
                       >
                         {a.task?.title}
                       </Link>
-                      <p className="mt-0.5 text-slate-600">
-                        Status: <span className="font-semibold">{a.task?.status}</span> • Progress:{' '}
-                        <span className="font-semibold">{a.task?.progressPercent}%</span>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-slate-600">
+                        <span>
+                          Status: <span className="font-semibold">{a.task?.status}</span>
+                        </span>
+                        {a.task?.plannedDueDate && (
+                          <span>• Due: {a.task.plannedDueDate}</span>
+                        )}
+                        <TaskScheduleBadge
+                          state={a.task?.scheduleState}
+                          label={a.task?.scheduleStateLabel}
+                        />
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

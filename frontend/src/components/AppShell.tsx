@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getUserDisplayName, getUserInitials, isContributorRole } from '@/lib/format';
 import type { SanitizedUser } from '@/types/teampulse';
 import { ActiveBadge, InactiveBadge, RoleBadge } from './Badges';
+import IssueNotificationsBell from './IssueNotificationsBell';
 import {
   BlockersIcon,
   ChevronDownIcon,
@@ -300,8 +301,11 @@ export default function AppShell({ user, children }: AppShellProps) {
               </div>
             </div>
 
-            {/* Top-Right Profile Trigger + Dropdown */}
-            <div ref={profileContainerRef} className="relative shrink-0">
+            {/* Top-Right Notifications + Profile Trigger + Dropdown */}
+            <div className="flex shrink-0 items-center gap-2.5">
+              {(user.membership?.membershipType === 'PRIMARY_OWNER' ||
+                user.membership?.membershipType === 'MANAGER') && <IssueNotificationsBell />}
+              <div ref={profileContainerRef} className="relative shrink-0">
               <button
                 ref={profileTriggerRef}
                 type="button"
@@ -377,6 +381,7 @@ export default function AppShell({ user, children }: AppShellProps) {
                     <span>{loggingOut ? 'Signing out...' : 'Logout'}</span>
                   </button>
                 </div>
+              </div>
               </div>
             </div>
           </div>

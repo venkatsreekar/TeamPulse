@@ -1,0 +1,51 @@
+{
+  "kind": "collectionType",
+  "collectionName": "issue_notifications",
+  "info": {
+    "singularName": "issue-notification",
+    "pluralName": "issue-notifications",
+    "displayName": "IssueNotification",
+    "description": "In-app notification for responsible Managers and Primary Owners when task issues are reported or updated"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "recipientMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "issue": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::task-issue.task-issue"
+    },
+    "eventType": {
+      "type": "enumeration",
+      "enum": ["ISSUE_REPORTED", "ISSUE_ASSIGNED", "ISSUE_COMMENTED", "ISSUE_STATUS_CHANGED"],
+      "default": "ISSUE_REPORTED",
+      "required": true
+    },
+    "message": {
+      "type": "string",
+      "required": true,
+      "maxLength": 300
+    },
+    "isRead": {
+      "type": "boolean",
+      "default": false,
+      "required": true
+    },
+    "readAt": {
+      "type": "datetime",
+      "required": false
+    }
+  }
+}

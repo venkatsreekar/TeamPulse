@@ -103,7 +103,6 @@ const V2_MANAGER_PERMISSION_ACTIONS: string[] = [
   'api::project-allocation.project-allocation.create',
   'api::project-allocation.project-allocation.update',
   'api::project-allocation.project-allocation.cancel',
-  'api::project-allocation.project-allocation.overrideAudits',
   'api::project-task.project-task.find',
   'api::project-task.project-task.findOne',
   'api::project-task.project-task.create',
@@ -129,6 +128,14 @@ const V2_MANAGER_PERMISSION_ACTIONS: string[] = [
   'api::kb-article.kb-article.publish',
   'api::kb-article.kb-article.archive',
   'api::dashboard.dashboard.manager',
+  'api::task-issue.task-issue.find',
+  'api::task-issue.task-issue.findOne',
+  'api::task-issue.task-issue.create',
+  'api::task-issue.task-issue.update',
+  'api::task-issue.task-issue.addComment',
+  'api::issue-notification.issue-notification.find',
+  'api::issue-notification.issue-notification.markRead',
+  'api::issue-notification.issue-notification.markAllRead',
 ];
 
 const V2_OWNER_PERMISSION_ACTIONS: string[] = [
@@ -170,6 +177,10 @@ const V2_RESOURCE_PERMISSION_ACTIONS: string[] = [
   'api::daily-log.daily-log.create',
   'api::daily-log.daily-log.update',
   'api::daily-log.daily-log.submit',
+  'api::task-issue.task-issue.find',
+  'api::task-issue.task-issue.findOne',
+  'api::task-issue.task-issue.create',
+  'api::task-issue.task-issue.addComment',
   'api::kb-article.kb-article.find',
   'api::kb-article.kb-article.findOne',
   'api::kb-article.kb-article.create',

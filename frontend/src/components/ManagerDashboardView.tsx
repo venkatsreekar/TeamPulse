@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTimestamp } from '@/lib/format';
 import type { ManagerDashboardData, V2TaskStatus } from '@/types/teampulse';
 import { RoleIconBadge } from './Badges';
+import { TaskScheduleBadge } from './TaskScheduleBadge';
 
 function getErrorMessage(json: unknown, fallback: string): string {
   const data = json as { error?: string | { message?: string } } | null;
@@ -126,6 +127,7 @@ export default function ManagerDashboardView() {
   const totalAllTasks =
     taskDependencyOverview.tasksByStatus.TODO +
     taskDependencyOverview.tasksByStatus.IN_PROGRESS +
+    (taskDependencyOverview.tasksByStatus.BLOCKED ?? 0) +
     taskDependencyOverview.tasksByStatus.IN_REVIEW +
     taskDependencyOverview.tasksByStatus.COMPLETED +
     taskDependencyOverview.tasksByStatus.CANCELLED;
@@ -305,8 +307,7 @@ export default function ManagerDashboardView() {
             {resourceOverview.totalActiveResources}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {resourceOverview.resourcesWithActiveAllocations} allocated •{' '}
-            {resourceOverview.resourcesWithRemainingCapacity} w/ capacity
+            {resourceOverview.resourcesWithActiveAllocations} assigned to projects
           </p>
         </Link>
 
@@ -327,18 +328,19 @@ export default function ManagerDashboardView() {
         </Link>
 
         <Link
-          href="/manager/allocations"
+          href="/manager/tasks"
           className="rounded-xl border border-slate-200 border-t-2 border-t-rose-500/80 bg-white p-4 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Risks &amp; Over-Allocation</p>
+          <p className="text-xs font-medium text-slate-500">Risks &amp; Blocked Work</p>
           <p className="mt-1 text-2xl font-bold text-rose-700">
             {taskDependencyOverview.criticalDependenciesCount +
-              taskDependencyOverview.delayedDependenciesCount}
+              taskDependencyOverview.delayedDependenciesCount +
+              (taskDependencyOverview.tasksByStatus.BLOCKED ?? 0)}
           </p>
           <p className="mt-0.5 text-xs text-slate-600">
+            {taskDependencyOverview.tasksByStatus.BLOCKED ?? 0} blocked tasks •{' '}
             {taskDependencyOverview.criticalDependenciesCount} critical •{' '}
-            {taskDependencyOverview.delayedDependenciesCount} delayed deps •{' '}
-            {resourceOverview.overAllocatedResources} over-allocated
+            {taskDependencyOverview.delayedDependenciesCount} delayed deps
           </p>
         </Link>
       </div>
@@ -366,9 +368,7 @@ export default function ManagerDashboardView() {
                 <div key={status} className="space-y-1">
                   <div className="flex justify-between text-slate-700">
                     <span>{status}</span>
-                    <span className="font-medium">
-                      {count} ({pct}%)
-                    </span>
+                    <span className="font-medium">{count}</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
@@ -385,10 +385,11 @@ export default function ManagerDashboardView() {
             {(
               [
                 ['IN_PROGRESS', 'bg-indigo-500'],
+                ['BLOCKED', 'bg-rose-500'],
                 ['TODO', 'bg-slate-500'],
                 ['IN_REVIEW', 'bg-amber-500'],
                 ['COMPLETED', 'bg-emerald-500'],
-                ['CANCELLED', 'bg-rose-400'],
+                ['CANCELLED', 'bg-slate-300'],
               ] as const
             ).map(([status, color]) => {
               const count = taskDependencyOverview.tasksByStatus[status] ?? 0;
@@ -397,9 +398,7 @@ export default function ManagerDashboardView() {
                 <div key={status} className="space-y-1">
                   <div className="flex justify-between text-slate-700">
                     <span>{status}</span>
-                    <span className="font-medium">
-                      {count} ({pct}%)
-                    </span>
+                    <span className="font-medium">{count}</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
@@ -467,6 +466,7 @@ export default function ManagerDashboardView() {
           >
             <option value="">All Task Statuses</option>
             <option value="IN_PROGRESS">IN_PROGRESS</option>
+            <option value="BLOCKED">BLOCKED</option>
             <option value="TODO">TODO</option>
             <option value="IN_REVIEW">IN_REVIEW</option>
           </select>
@@ -505,7 +505,7 @@ export default function ManagerDashboardView() {
                     </Link>
                     <p className="text-xs text-slate-600">
                       {cw.project ? `${cw.project.projectKey} — ${cw.project.name}` : 'Project'} •{' '}
-                      {cw.responsibility} ({cw.allocationPercent}%)
+                      {cw.responsibility}
                     </p>
                   </div>
                   <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
@@ -524,7 +524,7 @@ export default function ManagerDashboardView() {
                           Focus: {cw.currentFocusTask.title}
                         </Link>
                         <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                          {cw.currentFocusTask.status} • {cw.currentFocusTask.progressPercent}%
+                          {cw.currentFocusTask.status}
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500">
@@ -611,17 +611,14 @@ export default function ManagerDashboardView() {
                       {p.plannedStartDate || '—'} &rarr; {p.targetEndDate || '—'}
                     </td>
                     <td className="py-3 pr-4">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full bg-indigo-600"
-                            style={{ width: `${p.taskProgressPercent}%` }}
-                          />
-                        </div>
-                        <span>
-                          {p.taskProgressPercent}% ({p.completedTaskCount}/{p.totalTaskCount})
+                      <span className="font-semibold text-slate-800">
+                        {p.completedTaskCount} / {p.totalTaskCount} tasks completed
+                      </span>
+                      {(p.blockedTaskCount ?? 0) > 0 && (
+                        <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
+                          {p.blockedTaskCount} blocked
                         </span>
-                      </div>
+                      )}
                     </td>
                     <td className="py-3 pr-4">{p.outstandingDependencyCount} open</td>
                     <td className="py-3">
@@ -646,15 +643,15 @@ export default function ManagerDashboardView() {
         )}
       </section>
 
-      {/* Resource Workload & Capacity */}
+      {/* Resource Assignments */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-900">Resource Workload &amp; Capacity</h2>
+          <h2 className="text-base font-semibold text-slate-900">Resource Assignments</h2>
           <Link
             href="/manager/allocations"
             className="text-xs font-medium text-indigo-600 hover:underline"
           >
-            Manage Allocations &rarr;
+            Manage Assignments &rarr;
           </Link>
         </div>
 
@@ -685,22 +682,9 @@ export default function ManagerDashboardView() {
                     <RoleIconBadge membershipType="RESOURCE" size="xs" />
                     <span>{r.membership.displayName || r.membership.user?.email}</span>
                   </Link>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      r.isOverAllocated
-                        ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
-                        : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                    }`}
-                  >
-                    {r.totalAllocatedPercent}% allocated • {r.remainingCapacityPercent}% free
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                    {r.activeProjectsCount} active project{r.activeProjectsCount === 1 ? '' : 's'}
                   </span>
-                </div>
-
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full ${r.isOverAllocated ? 'bg-rose-600' : 'bg-indigo-600'}`}
-                    style={{ width: `${Math.min(100, r.totalAllocatedPercent)}%` }}
-                  />
                 </div>
 
                 {r.currentProjects.length > 0 ? (
@@ -708,12 +692,12 @@ export default function ManagerDashboardView() {
                     {r.currentProjects.map((cp, idx) => (
                       <li key={idx}>
                         <span className="font-medium text-slate-800">{cp.projectKey}</span> —{' '}
-                        {cp.responsibility} ({cp.allocationPercent}%)
+                        {cp.responsibility} ({cp.status})
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-3 text-xs text-slate-500">No active current-date allocations.</p>
+                  <p className="mt-3 text-xs text-slate-500">No active current-date assignments.</p>
                 )}
               </div>
             ))}
@@ -750,9 +734,10 @@ export default function ManagerDashboardView() {
                       {t.project?.projectKey} • Due {t.plannedDueDate} • {t.status}
                     </p>
                   </div>
-                  <span className="rounded bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">
-                    Overdue
-                  </span>
+                  <TaskScheduleBadge
+                    state={t.scheduleState ?? 'OVERDUE'}
+                    label={t.scheduleStateLabel}
+                  />
                 </div>
               ))}
               {taskDependencyOverview.blockedTasks.map((bt) => (

@@ -13,6 +13,8 @@ import type {
   V2TaskPriority,
   V2TaskStatus,
 } from '@/types/teampulse';
+import { TaskScheduleBadge } from './TaskScheduleBadge';
+import TaskIssuesPanel from './TaskIssuesPanel';
 
 export default function ManagerTaskDetailView({ documentId }: { documentId: string }) {
   const router = useRouter();
@@ -25,7 +27,6 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<V2TaskStatus>('TODO');
   const [priority, setPriority] = useState<V2TaskPriority>('MEDIUM');
-  const [progressPercent, setProgressPercent] = useState(0);
 
   // Assign Resource
   const [assignResourceDocId, setAssignResourceDocId] = useState('');
@@ -65,7 +66,6 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
       setDescription(t.description ?? '');
       setStatus(t.status);
       setPriority(t.priority);
-      setProgressPercent(t.progressPercent);
 
       if (t.project?.documentId) {
         const [allTasksRes, allocsRes, depsRes] = await Promise.all([
@@ -116,7 +116,6 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
           description: description.trim() || null,
           status,
           priority,
-          progressPercent: Number(progressPercent),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -273,11 +272,19 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
           <h2 className="text-lg font-bold text-slate-900">
             {task.project?.projectKey} — {task.title}
           </h2>
-          {task.team && (
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-              Team: {task.team.name}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <TaskScheduleBadge state={task.scheduleState} label={task.scheduleStateLabel} />
+            {task.plannedDueDate && (
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                Due: {task.plannedDueDate}
+              </span>
+            )}
+            {task.team && (
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                Team: {task.team.name}
+              </span>
+            )}
+          </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-4">
           <input
@@ -294,6 +301,7 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
           >
             <option value="TODO">TODO</option>
             <option value="IN_PROGRESS">IN_PROGRESS</option>
+            <option value="BLOCKED">BLOCKED</option>
             <option value="IN_REVIEW">IN_REVIEW</option>
             <option value="COMPLETED">COMPLETED</option>
             <option value="CANCELLED">CANCELLED</option>
@@ -310,25 +318,14 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
           </select>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
             placeholder="Description"
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm sm:col-span-3"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
           />
-          <div>
-            <label className="block text-xs font-semibold text-slate-600">Progress %</label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={progressPercent}
-              onChange={(e) => setProgressPercent(Number(e.target.value))}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            />
-          </div>
         </div>
 
         <button
@@ -355,7 +352,7 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
             <option value="">Select Allocated Resource...</option>
             {projectAllocations.map((a) => (
               <option key={a.documentId} value={a.resourceMembership?.documentId ?? ''}>
-                {a.resourceMembership?.displayName} ({a.responsibility} • {a.allocationPercent}%)
+                {a.resourceMembership?.displayName} ({a.responsibility})
               </option>
             ))}
           </select>
@@ -506,6 +503,12 @@ export default function ManagerTaskDetailView({ documentId }: { documentId: stri
           ))}
         </div>
       </section>
+
+      <TaskIssuesPanel
+        taskDocumentId={documentId}
+        mode="manager"
+        canManage={true}
+      />
     </div>
   );
 }

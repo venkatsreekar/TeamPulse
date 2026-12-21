@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { formatTimestamp } from '@/lib/format';
 import type { ResourceDashboardData, ResourceWithAvailability } from '@/types/teampulse';
 import { RoleIconBadge } from './Badges';
+import { TaskScheduleBadge } from './TaskScheduleBadge';
 
 export default function ResourceMyWorkView({
   mode = 'summary',
@@ -123,16 +124,14 @@ export default function ResourceMyWorkView({
             <span className="mt-1 block text-2xl font-bold text-slate-900">
               {personalOverview.activeAllocationCount}
             </span>
-            <span className="text-xs text-slate-500">
-              {personalOverview.totalAllocatedPercent}% allocated
-            </span>
+            <span className="text-xs text-slate-500">Active assignments</span>
           </div>
-          <div className="rounded-3xl border border-slate-200/80 border-t-2 border-t-teal-500/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <span className="text-xs font-semibold text-slate-500">Remaining Capacity</span>
-            <span className="mt-1 block text-2xl font-bold text-emerald-700">
-              {personalOverview.remainingCapacityPercent}%
+          <div className="rounded-3xl border border-slate-200/80 border-t-2 border-t-amber-500/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <span className="text-xs font-semibold text-slate-500">Blocked Tasks</span>
+            <span className="mt-1 block text-2xl font-bold text-amber-700">
+              {personalOverview.blockedTaskCount}
             </span>
-            <span className="text-xs text-slate-500">Available bandwidth</span>
+            <span className="text-xs text-slate-500">Needs attention</span>
           </div>
         </section>
 
@@ -170,9 +169,7 @@ export default function ResourceMyWorkView({
                       <h4 className="text-sm font-bold text-slate-900">
                         {item.project?.name || 'Project'}
                       </h4>
-                      <p className="text-slate-600">
-                        {item.responsibility} • {item.allocationPercent}%
-                      </p>
+                      <p className="text-slate-600">{item.responsibility}</p>
                     </div>
                     <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
                       {item.allocationStatus}
@@ -189,7 +186,7 @@ export default function ResourceMyWorkView({
                             {item.currentFocusTask.title}
                           </Link>
                           <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700">
-                            {item.currentFocusTask.status} • {item.currentFocusTask.progressPercent}%
+                            {item.currentFocusTask.status}
                           </span>
                         </div>
                         <p className="mt-1 text-[11px] text-slate-500">
@@ -242,15 +239,14 @@ export default function ResourceMyWorkView({
                   <div>
                     <p className="font-semibold text-slate-900">{t.title}</p>
                     <p className="text-slate-500">
-                      {t.project?.projectKey} • Due: {t.plannedDueDate || '—'} • {t.progressPercent}%
+                      {t.project?.projectKey} • Due: {t.plannedDueDate || '—'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {t.isOverdue && (
-                      <span className="rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-700">
-                        Overdue
-                      </span>
-                    )}
+                    <TaskScheduleBadge
+                      state={t.scheduleState}
+                      label={t.scheduleStateLabel}
+                    />
                     <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
                       {t.status}
                     </span>
@@ -302,25 +298,21 @@ export default function ResourceMyWorkView({
 
       <section className="grid gap-3 sm:grid-cols-4">
         <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500">Current Workload</span>
-          <span
-            className={`mt-1 block text-2xl font-bold ${
-              profile.availability.isOverAllocated ? 'text-rose-700' : 'text-slate-900'
-            }`}
-          >
-            {profile.availability.totalAllocatedPercent}%
-          </span>
-        </div>
-        <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500">Remaining Capacity</span>
-          <span className="mt-1 block text-2xl font-bold text-emerald-700">
-            {profile.availability.remainingCapacityPercent}%
-          </span>
-        </div>
-        <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm">
           <span className="text-xs font-semibold text-slate-500">Active Projects</span>
           <span className="mt-1 block text-2xl font-bold text-slate-900">
             {profile.availability.activeProjectsCount}
+          </span>
+        </div>
+        <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm">
+          <span className="text-xs font-semibold text-slate-500">Upcoming Assignments</span>
+          <span className="mt-1 block text-2xl font-bold text-sky-700">
+            {profile.availability.upcomingAllocationsCount}
+          </span>
+        </div>
+        <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm">
+          <span className="text-xs font-semibold text-slate-500">Completed Assignments</span>
+          <span className="mt-1 block text-2xl font-bold text-emerald-700">
+            {profile.availability.completedAssignmentsCount}
           </span>
         </div>
         <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm">
@@ -352,7 +344,7 @@ export default function ResourceMyWorkView({
                     <h4 className="text-sm font-bold text-slate-900">{a.project?.name}</h4>
                   </div>
                   <span className="rounded-full bg-blue-100 px-2.5 py-0.5 font-bold text-blue-800">
-                    {a.allocationPercent}%
+                    {a.status}
                   </span>
                 </div>
                 <p className="mt-2 text-slate-700">
@@ -391,7 +383,7 @@ export default function ResourceMyWorkView({
                   <span className="text-slate-600">({a.responsibility})</span>
                 </div>
                 <div className="text-slate-500">
-                  {a.allocationPercent}% • {a.status} • {a.plannedStartDate} → {a.plannedEndDate}
+                  {a.status} • {a.plannedStartDate} → {a.plannedEndDate}
                 </div>
               </div>
             ))}

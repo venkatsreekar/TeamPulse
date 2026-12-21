@@ -192,11 +192,93 @@ export interface ProjectSummary {
 
 export type AllocationStatus = 'PLANNED' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED';
 
+export type TaskScheduleState =
+  | 'COMPLETED_ON_TIME'
+  | 'COMPLETED_LATE'
+  | 'COMPLETED_DATE_UNAVAILABLE'
+  | 'COMPLETED'
+  | 'OVERDUE'
+  | 'DUE_SOON'
+  | 'ON_TRACK'
+  | 'NO_DEADLINE'
+  | 'CANCELLED';
+
+export type TaskIssueCategory =
+  | 'TECHNICAL'
+  | 'REQUIREMENT'
+  | 'DEPENDENCY'
+  | 'ENVIRONMENT'
+  | 'DEADLINE_RISK'
+  | 'OTHER';
+
+export type TaskIssueSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type TaskIssueStatus = 'OPEN' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+
+export interface TaskIssueCommentSummary {
+  documentId: string;
+  body: string;
+  isStatusEvent: boolean;
+  previousStatus: string | null;
+  nextStatus: string | null;
+  author: CompanyMembershipSummary | null;
+  createdAt: string | null;
+}
+
+export interface TaskIssueSummary {
+  documentId: string;
+  title: string;
+  description: string;
+  category: TaskIssueCategory;
+  severity: TaskIssueSeverity;
+  status: TaskIssueStatus;
+  resolutionSummary: string | null;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status?: ProjectStatus;
+    managers?: Array<{
+      documentId: string;
+      displayName: string;
+      membershipType: string;
+    }>;
+  } | null;
+  task: {
+    documentId: string;
+    title: string;
+    status: V2TaskStatus;
+    plannedDueDate?: string | null;
+  } | null;
+  reportedBy: CompanyMembershipSummary | null;
+  assignedTo: CompanyMembershipSummary | null;
+  resolvedBy: CompanyMembershipSummary | null;
+  commentsCount: number;
+  comments?: TaskIssueCommentSummary[];
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface IssueNotificationSummary {
+  documentId: string;
+  eventType: 'ISSUE_REPORTED' | 'ISSUE_ASSIGNED' | 'ISSUE_COMMENTED' | 'ISSUE_STATUS_CHANGED';
+  message: string;
+  isRead: boolean;
+  readAt: string | null;
+  issue: {
+    documentId: string;
+    title: string;
+    status: TaskIssueStatus;
+    severity: TaskIssueSeverity;
+    projectDocumentId: string | null;
+    taskDocumentId: string | null;
+  } | null;
+  createdAt: string | null;
+}
+
 export interface ResourceAvailabilitySummary {
   asOfDate: string;
-  totalAllocatedPercent: number;
-  remainingCapacityPercent: number;
-  isOverAllocated: boolean;
   currentAllocationsCount: number;
   activeProjectsCount: number;
   upcomingAllocationsCount: number;
@@ -207,7 +289,6 @@ export interface ResourceAvailabilitySummary {
 export interface ProjectAllocationSummary {
   documentId: string;
   responsibility: string;
-  allocationPercent: number;
   status: AllocationStatus;
   plannedStartDate: string;
   plannedEndDate: string;
@@ -253,7 +334,7 @@ export interface ResourceWithAvailability extends CompanyMembershipSummary {
   overrideAudits?: AllocationOverrideAuditSummary[];
 }
 
-export type V2TaskStatus = 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'COMPLETED' | 'CANCELLED';
+export type V2TaskStatus = 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'IN_REVIEW' | 'COMPLETED' | 'CANCELLED';
 export type V2TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export interface TaskAssignmentSummary {
@@ -269,9 +350,11 @@ export interface TaskAssignmentSummary {
     title: string;
     status: V2TaskStatus;
     priority: V2TaskPriority;
-    progressPercent: number;
     plannedStartDate: string | null;
     plannedDueDate: string | null;
+    actualCompletedAt?: string | null;
+    scheduleState?: TaskScheduleState;
+    scheduleStateLabel?: string;
     updatedAt: string | null;
     project: {
       documentId: string;
@@ -283,7 +366,6 @@ export interface TaskAssignmentSummary {
   projectAllocation?: {
     documentId: string;
     responsibility: string;
-    allocationPercent: number;
     status: AllocationStatus;
     plannedStartDate: string;
     plannedEndDate: string;
@@ -296,11 +378,13 @@ export interface ProjectTaskSummary {
   description: string | null;
   status: V2TaskStatus;
   priority: V2TaskPriority;
-  progressPercent: number;
   plannedStartDate: string | null;
   plannedDueDate: string | null;
   actualStartDate: string | null;
   actualCompletedAt: string | null;
+  scheduleState?: TaskScheduleState;
+  scheduleStateLabel?: string;
+  isOverdue?: boolean;
   company: CompanySummary | null;
   project: {
     documentId: string;
@@ -375,14 +459,15 @@ export interface CurrentWorkItem {
     status: ProjectStatus;
   } | null;
   responsibility: string;
-  allocationPercent: number;
   allocationStatus: AllocationStatus;
   currentFocusTask: {
     assignmentDocumentId: string;
     taskDocumentId: string;
     title: string;
     status: V2TaskStatus;
-    progressPercent: number;
+    plannedDueDate?: string | null;
+    scheduleState?: TaskScheduleState;
+    scheduleStateLabel?: string;
     focusChangedAt: string | null;
     updatedAt: string | null;
   } | null;
@@ -391,7 +476,9 @@ export interface CurrentWorkItem {
     taskDocumentId: string;
     title: string;
     status: V2TaskStatus;
-    progressPercent: number;
+    plannedDueDate?: string | null;
+    scheduleState?: TaskScheduleState;
+    scheduleStateLabel?: string;
     updatedAt: string | null;
   }>;
   lastActivityAt: string | null;
@@ -674,10 +761,11 @@ export interface DashboardTaskLite {
   title: string;
   status: V2TaskStatus;
   priority: V2TaskPriority;
-  progressPercent: number;
   plannedStartDate: string | null;
   plannedDueDate: string | null;
   actualCompletedAt: string | null;
+  scheduleState?: TaskScheduleState;
+  scheduleStateLabel?: string;
   isOverdue: boolean;
   updatedAt: string | null;
   project: {
@@ -727,9 +815,12 @@ export interface DashboardProjectItem {
   priority: ProjectPriority;
   plannedStartDate: string | null;
   targetEndDate: string | null;
-  taskProgressPercent: number;
   completedTaskCount: number;
   totalTaskCount: number;
+  blockedTaskCount?: number;
+  completedOnTimeCount?: number;
+  completedLateCount?: number;
+  completedDateUnavailableCount?: number;
   overdueTaskCount: number;
   outstandingDependencyCount: number;
   managers: CompanyMembershipSummary[];
@@ -813,23 +904,18 @@ export interface ManagerDashboardData {
   resourceOverview: {
     totalActiveResources: number;
     resourcesWithActiveAllocations: number;
-    resourcesWithRemainingCapacity: number;
-    overAllocatedResources: number;
     inactiveWithUnresolvedAllocations: Array<{
       membership: CompanyMembershipSummary;
       unresolvedAllocationCount: number;
     }>;
     items: Array<{
       membership: CompanyMembershipSummary;
-      totalAllocatedPercent: number;
-      remainingCapacityPercent: number;
-      isOverAllocated: boolean;
+      activeProjectsCount: number;
       currentProjects: Array<{
         projectDocumentId: string | null;
         projectName: string;
         projectKey: string;
         responsibility: string;
-        allocationPercent: number;
         status: AllocationStatus;
       }>;
       currentTasksByProject: Array<{
@@ -882,16 +968,16 @@ export interface ResourceDashboardData {
     activeProjectsCount: number;
     activeAssignedTaskCount: number;
     inProgressTaskCount: number;
+    blockedTaskCount?: number;
     completedTaskCount: number;
+    completedOnTimeCount?: number;
+    completedLateCount?: number;
+    completedDateUnavailableCount?: number;
     overdueTaskCount: number;
-    totalAllocatedPercent: number;
-    remainingCapacityPercent: number;
-    isOverAllocated: boolean;
   };
   myCurrentWork: Array<{
     allocationDocumentId: string;
     allocationStatus: AllocationStatus;
-    allocationPercent: number;
     responsibility: string;
     plannedStartDate: string;
     plannedEndDate: string;
@@ -906,8 +992,9 @@ export interface ResourceDashboardData {
       taskDocumentId: string;
       title: string;
       status: V2TaskStatus;
-      progressPercent: number;
       plannedDueDate: string | null;
+      scheduleState?: TaskScheduleState;
+      scheduleStateLabel?: string;
       focusChangedAt: string | null;
       updatedAt: string | null;
     } | null;
@@ -925,7 +1012,6 @@ export interface ResourceDashboardData {
     currentAllocations: Array<{
       documentId: string;
       responsibility: string;
-      allocationPercent: number;
       status: AllocationStatus;
       plannedStartDate: string;
       plannedEndDate: string;
@@ -939,7 +1025,6 @@ export interface ResourceDashboardData {
     upcomingAllocations: Array<{
       documentId: string;
       responsibility: string;
-      allocationPercent: number;
       status: AllocationStatus;
       plannedStartDate: string;
       plannedEndDate: string;
@@ -953,7 +1038,6 @@ export interface ResourceDashboardData {
     historicalAllocations: Array<{
       documentId: string;
       responsibility: string;
-      allocationPercent: number;
       status: AllocationStatus;
       plannedStartDate: string;
       plannedEndDate: string;
@@ -992,8 +1076,10 @@ export interface ProjectTrackingTaskItem {
   title: string;
   status: V2TaskStatus;
   priority: TaskPriority;
-  progressPercent: number;
   plannedDueDate: string | null;
+  actualCompletedAt: string | null;
+  scheduleState: TaskScheduleState;
+  scheduleStateLabel: string;
   updatedAt: string | null;
 }
 
@@ -1027,7 +1113,6 @@ export interface ProjectTrackingDailyUpdate {
 export interface ProjectTrackingAllocation {
   documentId: string;
   responsibility: string;
-  allocationPercent: number;
   status: AllocationStatus;
   plannedStartDate: string;
   plannedEndDate: string;
@@ -1062,13 +1147,17 @@ export interface ProjectTrackingData {
   taskSummary: {
     totalTasks: number;
     eligibleTasksCount: number;
-    progressPercent: number | null;
     countsByStatus: Record<V2TaskStatus, number>;
     pendingTasksCount: number;
     inProgressTasksCount: number;
+    blockedTasksCount: number;
     inReviewTasksCount: number;
     completedTasksCount: number;
     cancelledTasksCount: number;
+    completedOnTimeCount: number;
+    completedLateCount: number;
+    completedDateUnavailableCount: number;
+    dueSoonTasksCount: number;
     overdueTasksCount: number;
   };
   tasks: DashboardTaskLite[];
@@ -1084,4 +1173,15 @@ export interface ProjectTrackingData {
     delayedCount: number;
   };
   dependencies: ProjectTrackingDependencyItem[];
+  issueSummary: {
+    totalIssues: number;
+    unresolvedCount: number;
+    openCount: number;
+    acknowledgedCount: number;
+    inProgressCount: number;
+    resolvedCount: number;
+    closedCount: number;
+    criticalCount: number;
+  };
+  taskIssues: TaskIssueSummary[];
 }

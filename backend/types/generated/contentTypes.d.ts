@@ -1018,6 +1018,60 @@ export interface ApiDependencyDependency extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiIssueNotificationIssueNotification
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'issue_notifications';
+  info: {
+    description: 'In-app notification for responsible Managers and Primary Owners when task issues are reported or updated';
+    displayName: 'IssueNotification';
+    pluralName: 'issue-notifications';
+    singularName: 'issue-notification';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    eventType: Schema.Attribute.Enumeration<
+      [
+        'ISSUE_REPORTED',
+        'ISSUE_ASSIGNED',
+        'ISSUE_COMMENTED',
+        'ISSUE_STATUS_CHANGED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ISSUE_REPORTED'>;
+    isRead: Schema.Attribute.Boolean &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<false>;
+    issue: Schema.Attribute.Relation<'manyToOne', 'api::task-issue.task-issue'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::issue-notification.issue-notification'
+    > &
+      Schema.Attribute.Private;
+    message: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    readAt: Schema.Attribute.DateTime;
+    recipientMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiKbArticleKbArticle extends Struct.CollectionTypeSchema {
   collectionName: 'kb_articles';
   info: {
@@ -1201,7 +1255,7 @@ export interface ApiProjectAllocationProjectAllocation
   extends Struct.CollectionTypeSchema {
   collectionName: 'project_allocations';
   info: {
-    description: 'Resource-to-Project assignment with per-project responsibility, capacity %, and dates';
+    description: 'Resource-to-Project assignment with per-project responsibility, status, and dates';
     displayName: 'ProjectAllocation';
     pluralName: 'project-allocations';
     singularName: 'project-allocation';
@@ -1212,15 +1266,7 @@ export interface ApiProjectAllocationProjectAllocation
   attributes: {
     actualEndDate: Schema.Attribute.Date;
     actualStartDate: Schema.Attribute.Date;
-    allocationPercent: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMax<
-        {
-          max: 100;
-          min: 1;
-        },
-        number
-      >;
+    allocationPercent: Schema.Attribute.Integer & Schema.Attribute.Private;
     company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -1236,10 +1282,6 @@ export interface ApiProjectAllocationProjectAllocation
     > &
       Schema.Attribute.Private;
     notes: Schema.Attribute.Text;
-    overrideAudits: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::allocation-override-audit.allocation-override-audit'
-    >;
     plannedEndDate: Schema.Attribute.Date & Schema.Attribute.Required;
     plannedStartDate: Schema.Attribute.Date & Schema.Attribute.Required;
     project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
@@ -1305,20 +1347,11 @@ export interface ApiProjectTaskProjectTask extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'MEDIUM'>;
-    progressPercent: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMax<
-        {
-          max: 100;
-          min: 0;
-        },
-        number
-      > &
-      Schema.Attribute.DefaultTo<0>;
+    progressPercent: Schema.Attribute.Integer & Schema.Attribute.Private;
     project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
     publishedAt: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<
-      ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED', 'CANCELLED']
+      ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'COMPLETED', 'CANCELLED']
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'TODO'>;
@@ -1520,6 +1553,129 @@ export interface ApiTaskAssignmentTaskAssignment
       'manyToOne',
       'api::project-task.project-task'
     >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTaskIssueCommentTaskIssueComment
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'task_issue_comments';
+  info: {
+    description: 'Immutable comment and status-transition history entry on a TaskIssue';
+    displayName: 'TaskIssueComment';
+    pluralName: 'task-issue-comments';
+    singularName: 'task-issue-comment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    authorMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    body: Schema.Attribute.Text & Schema.Attribute.Required;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    isStatusEvent: Schema.Attribute.Boolean &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<false>;
+    issue: Schema.Attribute.Relation<'manyToOne', 'api::task-issue.task-issue'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::task-issue-comment.task-issue-comment'
+    > &
+      Schema.Attribute.Private;
+    nextStatus: Schema.Attribute.String;
+    previousStatus: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTaskIssueTaskIssue extends Struct.CollectionTypeSchema {
+  collectionName: 'task_issues';
+  info: {
+    description: 'Resource-reported issue against an assigned task, independent of task status';
+    displayName: 'TaskIssue';
+    pluralName: 'task-issues';
+    singularName: 'task-issue';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    acknowledgedAt: Schema.Attribute.DateTime;
+    assignedToMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    category: Schema.Attribute.Enumeration<
+      [
+        'TECHNICAL',
+        'REQUIREMENT',
+        'DEPENDENCY',
+        'ENVIRONMENT',
+        'DEADLINE_RISK',
+        'OTHER',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'TECHNICAL'>;
+    comments: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::task-issue-comment.task-issue-comment'
+    >;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::task-issue.task-issue'
+    > &
+      Schema.Attribute.Private;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    reportedByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    resolutionSummary: Schema.Attribute.Text;
+    resolvedAt: Schema.Attribute.DateTime;
+    resolvedByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    severity: Schema.Attribute.Enumeration<
+      ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'MEDIUM'>;
+    status: Schema.Attribute.Enumeration<
+      ['OPEN', 'ACKNOWLEDGED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OPEN'>;
+    task: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-task.project-task'
+    >;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 150;
+        minLength: 3;
+      }>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2239,6 +2395,7 @@ declare module '@strapi/strapi' {
       'api::daily-update.daily-update': ApiDailyUpdateDailyUpdate;
       'api::demo-payment-transaction.demo-payment-transaction': ApiDemoPaymentTransactionDemoPaymentTransaction;
       'api::dependency.dependency': ApiDependencyDependency;
+      'api::issue-notification.issue-notification': ApiIssueNotificationIssueNotification;
       'api::kb-article.kb-article': ApiKbArticleKbArticle;
       'api::knowledge-article.knowledge-article': ApiKnowledgeArticleKnowledgeArticle;
       'api::ownership-transfer-request.ownership-transfer-request': ApiOwnershipTransferRequestOwnershipTransferRequest;
@@ -2247,6 +2404,8 @@ declare module '@strapi/strapi' {
       'api::project.project': ApiProjectProject;
       'api::subscription.subscription': ApiSubscriptionSubscription;
       'api::task-assignment.task-assignment': ApiTaskAssignmentTaskAssignment;
+      'api::task-issue-comment.task-issue-comment': ApiTaskIssueCommentTaskIssueComment;
+      'api::task-issue.task-issue': ApiTaskIssueTaskIssue;
       'api::task.task': ApiTaskTask;
       'api::team-profile.team-profile': ApiTeamProfileTeamProfile;
       'api::team.team': ApiTeamTeam;

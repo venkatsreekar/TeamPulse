@@ -27,6 +27,7 @@ export type DependencyStatus = (typeof DEPENDENCY_STATUSES)[number];
 export const TASK_STATUSES = [
   'TODO',
   'IN_PROGRESS',
+  'BLOCKED',
   'IN_REVIEW',
   'COMPLETED',
   'CANCELLED',

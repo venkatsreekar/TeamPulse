@@ -20,8 +20,7 @@
     "allocation": {
       "type": "relation",
       "relation": "manyToOne",
-      "target": "api::project-allocation.project-allocation",
-      "inversedBy": "overrideAudits"
+      "target": "api::project-allocation.project-allocation"
     },
     "resourceMembership": {
       "type": "relation",

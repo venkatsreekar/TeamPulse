@@ -1,0 +1,49 @@
+{
+  "kind": "collectionType",
+  "collectionName": "task_issue_comments",
+  "info": {
+    "singularName": "task-issue-comment",
+    "pluralName": "task-issue-comments",
+    "displayName": "TaskIssueComment",
+    "description": "Immutable comment and status-transition history entry on a TaskIssue"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "issue": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::task-issue.task-issue",
+      "inversedBy": "comments"
+    },
+    "authorMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "body": {
+      "type": "text",
+      "required": true
+    },
+    "isStatusEvent": {
+      "type": "boolean",
+      "default": false,
+      "required": true
+    },
+    "previousStatus": {
+      "type": "string",
+      "required": false
+    },
+    "nextStatus": {
+      "type": "string",
+      "required": false
+    }
+  }
+}

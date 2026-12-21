@@ -3,7 +3,6 @@ import { errors } from '@strapi/utils';
 import {
   ALLOCATION_STATUSES,
   CAPACITY_COUNTED_STATUSES,
-  computeOverlappingCapacity,
   intervalsOverlap,
   type AllocationStatus,
 } from '../../../utils/allocation-capacity';
@@ -28,7 +27,6 @@ import {
 const { ForbiddenError, NotFoundError, ValidationError } = errors;
 
 const ALLOCATION_UID = 'api::project-allocation.project-allocation';
-const AUDIT_UID = 'api::allocation-override-audit.allocation-override-audit';
 const MEMBERSHIP_UID = 'api::company-membership.company-membership';
 const PROJECT_UID = 'api::project.project';
 
@@ -37,7 +35,6 @@ function sanitizeAllocation(a: any) {
   return {
     documentId: a.documentId ?? null,
     responsibility: String(a.responsibility ?? ''),
-    allocationPercent: Number(a.allocationPercent ?? 0),
     status: String(a.status ?? 'PLANNED') as AllocationStatus,
     plannedStartDate: a.plannedStartDate ?? null,
     plannedEndDate: a.plannedEndDate ?? null,
@@ -61,14 +58,6 @@ function sanitizeAllocation(a: any) {
     createdAt: a.createdAt ?? null,
     updatedAt: a.updatedAt ?? null,
   };
-}
-
-function parseAllocationPercent(raw: unknown): number {
-  const num = typeof raw === 'number' ? raw : Number(raw);
-  if (!Number.isInteger(num) || num < 1 || num > 100) {
-    throw new ValidationError('allocationPercent must be an integer between 1 and 100');
-  }
-  return num;
 }
 
 function requireDate(raw: unknown, fieldName: string): string {
@@ -181,15 +170,12 @@ export default {
         'resourceDocumentId',
         'projectDocumentId',
         'responsibility',
-        'allocationPercent',
         'status',
         'plannedStartDate',
         'plannedEndDate',
         'actualStartDate',
         'actualEndDate',
         'notes',
-        'overrideCapacity',
-        'overrideReason',
       ],
       'Invalid fields for project allocation'
     );
@@ -200,7 +186,6 @@ export default {
       minLength: 2,
       maxLength: 100,
     });
-    const allocationPercent = parseAllocationPercent(body.allocationPercent);
     const status =
       body.status !== undefined
         ? validateEnum(body.status, ALLOCATION_STATUSES, 'status')
@@ -218,9 +203,6 @@ export default {
     }
 
     const notes = optionalNullableString(body.notes, 'notes', { maxLength: 2000 }) ?? null;
-    const overrideCapacity = Boolean(body.overrideCapacity);
-    const overrideReason =
-      optionalNullableString(body.overrideReason, 'overrideReason', { maxLength: 1000 }) ?? null;
 
     const [resource, project] = await Promise.all([
       strapi.db.query(MEMBERSHIP_UID).findOne({
@@ -334,42 +316,12 @@ export default {
         }
       }
 
-      const cap = computeOverlappingCapacity(normalizedExisting, plannedStartDate, plannedEndDate);
-      const countsTowardCapacity = CAPACITY_COUNTED_STATUSES.includes(status);
-      const newTotalPercent = countsTowardCapacity
-        ? cap.peakAllocatedPercent + allocationPercent
-        : cap.peakAllocatedPercent;
-
-      if (countsTowardCapacity && newTotalPercent > 100) {
-        if (!overrideCapacity) {
-          overAllocationResponse = {
-            status: 409,
-            body: {
-              error: `Over-allocation warning: overlapping workload would reach ${newTotalPercent}% (limit 100%). Manager override with reason is required.`,
-              code: 'OVER_ALLOCATION_REQUIRES_OVERRIDE',
-              details: {
-                previousTotalPercent: cap.peakAllocatedPercent,
-                requestedPercent: allocationPercent,
-                newTotalPercent,
-                remainingCapacityPercent: cap.remainingCapacityPercent,
-                overlappingAllocations: cap.overlappingAllocations,
-              },
-            },
-          };
-          return;
-        }
-        if (!overrideReason || overrideReason.length < 3) {
-          throw new ValidationError('overrideReason (min 3 characters) is required to override capacity limit');
-        }
-      }
-
       const now = new Date();
       const allocDocId = crypto.randomBytes(12).toString('hex');
       const [inserted] = await trx('project_allocations')
         .insert({
           document_id: allocDocId,
           responsibility,
-          allocation_percent: allocationPercent,
           status,
           planned_start_date: plannedStartDate,
           planned_end_date: plannedEndDate,
@@ -403,48 +355,6 @@ export default {
           company_membership_id: actorMembership.id,
         }),
       ]);
-
-      if (countsTowardCapacity && newTotalPercent > 100 && overrideCapacity) {
-        const auditDocId = crypto.randomBytes(12).toString('hex');
-        const [auditInserted] = await trx('allocation_override_audits')
-          .insert({
-            document_id: auditDocId,
-            override_reason: overrideReason,
-            previous_total_percent: cap.peakAllocatedPercent,
-            new_total_percent: newTotalPercent,
-            allocation_percent_before: 0,
-            allocation_percent_after: allocationPercent,
-            overridden_at: now,
-            created_at: now,
-            updated_at: now,
-            published_at: now,
-          })
-          .returning('id');
-
-        const auditId = typeof auditInserted === 'object' ? auditInserted.id : auditInserted;
-        await Promise.all([
-          trx('allocation_override_audits_company_lnk').insert({
-            allocation_override_audit_id: auditId,
-            company_id: company.id,
-          }),
-          trx('allocation_override_audits_allocation_lnk').insert({
-            allocation_override_audit_id: auditId,
-            project_allocation_id: allocId,
-          }),
-          trx('allocation_override_audits_resource_membership_lnk').insert({
-            allocation_override_audit_id: auditId,
-            company_membership_id: resource.id,
-          }),
-          trx('allocation_override_audits_project_lnk').insert({
-            allocation_override_audit_id: auditId,
-            project_id: project.id,
-          }),
-          trx('allocation_override_audits_manager_membership_lnk').insert({
-            allocation_override_audit_id: auditId,
-            company_membership_id: actorMembership.id,
-          }),
-        ]);
-      }
     });
 
     if (overAllocationResponse) {
@@ -496,15 +406,12 @@ export default {
       body,
       [
         'responsibility',
-        'allocationPercent',
         'status',
         'plannedStartDate',
         'plannedEndDate',
         'actualStartDate',
         'actualEndDate',
         'notes',
-        'overrideCapacity',
-        'overrideReason',
       ],
       'Invalid fields for project allocation update'
     );
@@ -513,10 +420,6 @@ export default {
       body.responsibility !== undefined
         ? requireNonEmptyString(body.responsibility, 'responsibility', { minLength: 2, maxLength: 100 })
         : existing.responsibility;
-    const nextPercent =
-      body.allocationPercent !== undefined
-        ? parseAllocationPercent(body.allocationPercent)
-        : Number(existing.allocationPercent);
     const nextStatus =
       body.status !== undefined
         ? validateEnum(body.status, ALLOCATION_STATUSES, 'status')
@@ -551,143 +454,19 @@ export default {
         ? optionalNullableString(body.notes, 'notes', { maxLength: 2000 }) ?? null
         : existing.notes ?? null;
 
-    const overrideCapacity = Boolean(body.overrideCapacity);
-    const overrideReason =
-      optionalNullableString(body.overrideReason, 'overrideReason', { maxLength: 1000 }) ?? null;
-
-    let overAllocationResponse: any = null;
-
-    await strapi.db.transaction(async ({ trx }: any) => {
-      await trx('company_memberships').where({ id: existing.resourceMembership.id }).forUpdate();
-
-      const existingRows = await trx('project_allocations as pa')
-        .join('project_allocations_resource_membership_lnk as rl', 'rl.project_allocation_id', 'pa.id')
-        .join('project_allocations_project_lnk as pl', 'pl.project_allocation_id', 'pa.id')
-        .join('projects as p', 'p.id', 'pl.project_id')
-        .where('rl.company_membership_id', existing.resourceMembership.id)
-        .select(
-          'pa.id',
-          'pa.document_id as documentId',
-          'pa.allocation_percent as allocationPercent',
-          'pa.status',
-          'pa.planned_start_date as plannedStartDate',
-          'pa.planned_end_date as plannedEndDate',
-          'pa.responsibility',
-          'p.id as projectId',
-          'p.document_id as projectDocumentId',
-          'p.name as projectName',
-          'p.project_key as projectKey'
-        );
-
-      const normalizedExisting = existingRows.map((r: any) => ({
-        ...r,
-        plannedStartDate:
-          r.plannedStartDate instanceof Date
-            ? r.plannedStartDate.toISOString().slice(0, 10)
-            : String(r.plannedStartDate).slice(0, 10),
-        plannedEndDate:
-          r.plannedEndDate instanceof Date
-            ? r.plannedEndDate.toISOString().slice(0, 10)
-            : String(r.plannedEndDate).slice(0, 10),
-      }));
-
-      const cap = computeOverlappingCapacity(
-        normalizedExisting,
-        nextPlannedStart,
-        nextPlannedEnd,
-        Number(existing.id)
-      );
-      const countsTowardCapacity = CAPACITY_COUNTED_STATUSES.includes(nextStatus);
-      const newTotalPercent = countsTowardCapacity
-        ? cap.peakAllocatedPercent + nextPercent
-        : cap.peakAllocatedPercent;
-
-      if (countsTowardCapacity && newTotalPercent > 100) {
-        if (!overrideCapacity) {
-          overAllocationResponse = {
-            status: 409,
-            body: {
-              error: `Over-allocation warning: overlapping workload would reach ${newTotalPercent}% (limit 100%). Manager override with reason is required.`,
-              code: 'OVER_ALLOCATION_REQUIRES_OVERRIDE',
-              details: {
-                previousTotalPercent: cap.peakAllocatedPercent,
-                requestedPercent: nextPercent,
-                newTotalPercent,
-                remainingCapacityPercent: cap.remainingCapacityPercent,
-                overlappingAllocations: cap.overlappingAllocations,
-              },
-            },
-          };
-          return;
-        }
-        if (!overrideReason || overrideReason.length < 3) {
-          throw new ValidationError('overrideReason (min 3 characters) is required to override capacity limit');
-        }
-      }
-
-      const now = new Date();
-      await trx('project_allocations')
-        .where({ id: existing.id })
-        .update({
-          responsibility: nextResponsibility,
-          allocation_percent: nextPercent,
-          status: nextStatus,
-          planned_start_date: nextPlannedStart,
-          planned_end_date: nextPlannedEnd,
-          actual_start_date: nextActualStart,
-          actual_end_date: nextActualEnd,
-          notes: nextNotes,
-          updated_at: now,
-        });
-
-      if (countsTowardCapacity && newTotalPercent > 100 && overrideCapacity) {
-        const auditDocId = crypto.randomBytes(12).toString('hex');
-        const [auditInserted] = await trx('allocation_override_audits')
-          .insert({
-            document_id: auditDocId,
-            override_reason: overrideReason,
-            previous_total_percent: cap.peakAllocatedPercent,
-            new_total_percent: newTotalPercent,
-            allocation_percent_before: Number(existing.allocationPercent),
-            allocation_percent_after: nextPercent,
-            overridden_at: now,
-            created_at: now,
-            updated_at: now,
-            published_at: now,
-          })
-          .returning('id');
-
-        const auditId = typeof auditInserted === 'object' ? auditInserted.id : auditInserted;
-        await Promise.all([
-          trx('allocation_override_audits_company_lnk').insert({
-            allocation_override_audit_id: auditId,
-            company_id: company.id,
-          }),
-          trx('allocation_override_audits_allocation_lnk').insert({
-            allocation_override_audit_id: auditId,
-            project_allocation_id: existing.id,
-          }),
-          trx('allocation_override_audits_resource_membership_lnk').insert({
-            allocation_override_audit_id: auditId,
-            company_membership_id: existing.resourceMembership.id,
-          }),
-          trx('allocation_override_audits_project_lnk').insert({
-            allocation_override_audit_id: auditId,
-            project_id: existing.project.id,
-          }),
-          trx('allocation_override_audits_manager_membership_lnk').insert({
-            allocation_override_audit_id: auditId,
-            company_membership_id: actorMembership.id,
-          }),
-        ]);
-      }
-    });
-
-    if (overAllocationResponse) {
-      ctx.status = overAllocationResponse.status;
-      ctx.body = overAllocationResponse.body;
-      return;
-    }
+    const now = new Date();
+    await strapi.db.connection('project_allocations')
+      .where({ id: existing.id })
+      .update({
+        responsibility: nextResponsibility,
+        status: nextStatus,
+        planned_start_date: nextPlannedStart,
+        planned_end_date: nextPlannedEnd,
+        actual_start_date: nextActualStart,
+        actual_end_date: nextActualEnd,
+        notes: nextNotes,
+        updated_at: now,
+      });
 
     const updated = await strapi.db.query(ALLOCATION_UID).findOne({
       where: { id: existing.id },
@@ -741,53 +520,13 @@ export default {
   },
 
   async overrideAudits(ctx: any) {
-    const company = ctx.state.company;
-    const resourceFilter =
-      typeof ctx.query?.resourceDocumentId === 'string' ? ctx.query.resourceDocumentId.trim() : '';
-
-    const where: Record<string, any> = {
-      company: { id: company.id },
-    };
-    if (resourceFilter) {
-      where.resourceMembership = { documentId: resourceFilter };
-    }
-
-    const rows = await strapi.db.query(AUDIT_UID).findMany({
-      where,
-      populate: {
-        resourceMembership: { populate: ['user'] },
-        project: true,
-        managerMembership: { populate: ['user'] },
-        allocation: true,
-      },
-      orderBy: { overriddenAt: 'desc' },
-      limit: 100,
-    });
-
+    ctx.status = 410;
     ctx.body = {
-      data: (rows as any[]).map((aud) => ({
-        documentId: aud.documentId,
-        overrideReason: aud.overrideReason,
-        previousTotalPercent: aud.previousTotalPercent,
-        newTotalPercent: aud.newTotalPercent,
-        allocationPercentBefore: aud.allocationPercentBefore,
-        allocationPercentAfter: aud.allocationPercentAfter,
-        overriddenAt: aud.overriddenAt,
-        resource: aud.resourceMembership
-          ? sanitizeCompanyMembership(aud.resourceMembership)
-          : null,
-        manager: aud.managerMembership
-          ? sanitizeCompanyMembership(aud.managerMembership)
-          : null,
-        project: aud.project
-          ? {
-              documentId: aud.project.documentId,
-              name: aud.project.name,
-              projectKey: aud.project.projectKey,
-            }
-          : null,
-        allocationDocumentId: aud.allocation?.documentId ?? null,
-      })),
+      error: {
+        status: 410,
+        name: 'GoneError',
+        message: 'Capacity percentage overrides have been retired. Historical audit records remain preserved.',
+      },
     };
   },
 };

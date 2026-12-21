@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatTimestamp } from '@/lib/format';
 import type { ResourceDashboardData } from '@/types/teampulse';
 import { RoleIconBadge } from './Badges';
+import { TaskScheduleBadge } from './TaskScheduleBadge';
 
 function getErrorMessage(json: unknown, fallback: string): string {
   const data = json as { error?: string | { message?: string } } | null;
@@ -163,17 +164,12 @@ export default function ResourceDashboardView() {
           href="/resource/my-work/allocations"
           className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300"
         >
-          <p className="text-xs font-medium text-slate-500">Active Allocations</p>
+          <p className="text-xs font-medium text-slate-500">Active Assignments</p>
           <p className="mt-1 text-2xl font-bold text-slate-900">
             {personalOverview.activeAllocationCount}
           </p>
-          <p
-            className={`mt-0.5 text-xs ${
-              personalOverview.isOverAllocated ? 'font-semibold text-rose-600' : 'text-slate-600'
-            }`}
-          >
-            {personalOverview.totalAllocatedPercent}% allocated •{' '}
-            {personalOverview.remainingCapacityPercent}% free
+          <p className="mt-0.5 text-xs text-slate-600">
+            {personalOverview.activeProjectsCount} active project{personalOverview.activeProjectsCount === 1 ? '' : 's'}
           </p>
         </Link>
 
@@ -187,6 +183,9 @@ export default function ResourceDashboardView() {
           </p>
           <p className="mt-0.5 text-xs text-indigo-600">
             {personalOverview.inProgressTaskCount} in progress
+            {(personalOverview.blockedTaskCount ?? 0) > 0
+              ? ` • ${personalOverview.blockedTaskCount} blocked`
+              : ''}
           </p>
         </Link>
 
@@ -198,7 +197,13 @@ export default function ResourceDashboardView() {
               / {personalOverview.overdueTaskCount}
             </span>
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">completed / overdue tasks</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {personalOverview.completedOnTimeCount ?? 0} on time •{' '}
+            {personalOverview.completedLateCount ?? 0} late
+            {(personalOverview.completedDateUnavailableCount ?? 0) > 0
+              ? ` • ${personalOverview.completedDateUnavailableCount} date unavailable`
+              : ''}
+          </p>
         </div>
 
         <Link
@@ -231,7 +236,7 @@ export default function ResourceDashboardView() {
             href="/resource/my-work/tasks"
             className="text-xs font-medium text-indigo-600 hover:underline"
           >
-            Change Focus / Update Progress &rarr;
+            Change Focus / Update Status &rarr;
           </Link>
         </div>
 
@@ -252,7 +257,7 @@ export default function ResourceDashboardView() {
                       {item.project ? `${item.project.projectKey} — ${item.project.name}` : 'Project'}
                     </p>
                     <p className="text-xs text-slate-600">
-                      {item.responsibility} • {item.allocationPercent}% ({item.allocationStatus})
+                      {item.responsibility} ({item.allocationStatus})
                     </p>
                   </div>
                   <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
@@ -271,7 +276,7 @@ export default function ResourceDashboardView() {
                           {item.currentFocusTask.title}
                         </Link>
                         <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                          {item.currentFocusTask.status} • {item.currentFocusTask.progressPercent}%
+                          {item.currentFocusTask.status}
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500">
@@ -353,15 +358,14 @@ export default function ResourceDashboardView() {
                   <div>
                     <p className="font-semibold text-slate-900">{t.title}</p>
                     <p className="text-slate-600">
-                      {t.project?.projectKey} • Due: {t.plannedDueDate || '—'} • {t.progressPercent}%
+                      {t.project?.projectKey} • Due: {t.plannedDueDate || '—'}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {t.isOverdue && (
-                      <span className="rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-700">
-                        Overdue
-                      </span>
-                    )}
+                    <TaskScheduleBadge
+                      state={t.scheduleState}
+                      label={t.scheduleStateLabel}
+                    />
                     <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
                       {t.status}
                     </span>
@@ -377,8 +381,8 @@ export default function ResourceDashboardView() {
             <div>
               <h2 className="text-base font-semibold text-slate-900">My Allocations</h2>
               <p className="text-xs text-slate-500">
-                Overlap-aware capacity: {myAllocations.summary.totalAllocatedPercent}% allocated •{' '}
-                {myAllocations.summary.remainingCapacityPercent}% remaining
+                {myAllocations.summary.activeProjectsCount} active project
+                {myAllocations.summary.activeProjectsCount === 1 ? '' : 's'} assigned
               </p>
             </div>
             <Link
@@ -410,7 +414,7 @@ export default function ResourceDashboardView() {
                         </p>
                       </div>
                       <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-700">
-                        {a.allocationPercent}%
+                        {a.status}
                       </span>
                     </div>
                   ))}
@@ -425,7 +429,7 @@ export default function ResourceDashboardView() {
                   {myAllocations.upcomingAllocations
                     .map(
                       (a) =>
-                        `${a.project?.projectKey} (${a.allocationPercent}%, starts ${a.plannedStartDate})`
+                        `${a.project?.projectKey} (starts ${a.plannedStartDate})`
                     )
                     .join(' • ')}
                 </p>

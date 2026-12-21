@@ -14,6 +14,7 @@ import type {
   TeamSummary,
 } from '@/types/teampulse';
 import { RoleIconBadge } from './Badges';
+import { TaskScheduleBadge } from './TaskScheduleBadge';
 
 const HEALTH_META: Record<ProjectScheduleHealth, { label: string; badge: string }> = {
   NOT_STARTED: { label: 'Not started', badge: 'bg-slate-100 text-slate-700 border-slate-200' },
@@ -40,7 +41,7 @@ const PRIORITY_BADGE: Record<string, string> = {
   CRITICAL: 'bg-rose-100 text-rose-700',
 };
 
-type OverviewSortKey = 'resource' | 'responsibility' | 'allocation' | 'taskStatus' | 'updateStatus';
+type OverviewSortKey = 'resource' | 'responsibility' | 'taskStatus' | 'updateStatus';
 
 export default function ManagerProjectDetailView({ documentId }: { documentId: string }) {
   const router = useRouter();
@@ -271,8 +272,6 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
         cmp = (a.resource?.displayName ?? '').localeCompare(b.resource?.displayName ?? '');
       } else if (sortBy === 'responsibility') {
         cmp = a.allocation.responsibility.localeCompare(b.allocation.responsibility);
-      } else if (sortBy === 'allocation') {
-        cmp = a.allocation.allocationPercent - b.allocation.allocationPercent;
       } else if (sortBy === 'taskStatus') {
         cmp = (a.currentFocus?.status ?? 'ZZZ').localeCompare(b.currentFocus?.status ?? 'ZZZ');
       } else if (sortBy === 'updateStatus') {
@@ -332,6 +331,8 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
     onHoldAllocations,
     dependencySummary,
     dependencies,
+    issueSummary,
+    taskIssues,
   } = tracking;
   const healthMeta = HEALTH_META[scheduleHealth] ?? HEALTH_META.ON_SCHEDULE;
   const canManageProject =
@@ -569,24 +570,40 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Task-Based Project Progress</h2>
+              <h2 className="text-base font-semibold text-slate-900">Project Task Completion</h2>
               <p className="text-xs text-slate-500">
-                Average progress of non-cancelled project tasks ({taskSummary.eligibleTasksCount} eligible)
+                Completed vs eligible (non-cancelled) tasks
               </p>
             </div>
-            <span className="text-2xl font-bold text-indigo-700">
-              {taskSummary.progressPercent === null ? 'No tasks yet' : `${taskSummary.progressPercent}%`}
+            <span className="text-lg font-bold text-indigo-700">
+              {taskSummary.eligibleTasksCount === 0
+                ? 'No tasks yet'
+                : `${taskSummary.completedTasksCount} / ${taskSummary.eligibleTasksCount} tasks completed`}
             </span>
           </div>
-          <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-              style={{ width: `${taskSummary.progressPercent ?? 0}%` }}
-            />
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5">
+              <div className="text-lg font-bold text-emerald-700">
+                {taskSummary.completedOnTimeCount}
+              </div>
+              <div className="text-[11px] text-emerald-800">Completed on time</div>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-2.5">
+              <div className="text-lg font-bold text-amber-700">
+                {taskSummary.completedLateCount}
+              </div>
+              <div className="text-[11px] text-amber-800">Completed late</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <div className="text-lg font-bold text-slate-700">
+                {taskSummary.completedDateUnavailableCount}
+              </div>
+              <div className="text-[11px] text-slate-600">Completed — date unavailable</div>
+            </div>
           </div>
           {taskSummary.cancelledTasksCount > 0 && (
             <p className="mt-2 text-[11px] text-slate-500">
-              {taskSummary.cancelledTasksCount} cancelled task(s) excluded from progress calculation.
+              {taskSummary.cancelledTasksCount} cancelled task(s) excluded.
             </p>
           )}
         </section>
@@ -645,8 +662,14 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
           <p className="text-[11px] text-slate-500">{taskSummary.inReviewTasksCount} in review</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Pending (TODO)</p>
-          <p className="mt-1 text-2xl font-bold text-slate-700">{taskSummary.pendingTasksCount}</p>
+          <p className="text-xs font-medium text-slate-500">Pending (TODO) / Blocked</p>
+          <p className="mt-1 text-2xl font-bold text-slate-700">
+            {taskSummary.pendingTasksCount}{' '}
+            <span className="text-base font-semibold text-rose-600">
+              / {taskSummary.blockedTasksCount}
+            </span>
+          </p>
+          <p className="text-[11px] text-slate-500">{taskSummary.dueSoonTasksCount} due soon</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-medium text-slate-500">Overdue Tasks</p>
@@ -715,9 +738,6 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-700">
-                      {item.allocation.allocationPercent}%
-                    </span>
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
                       {item.allocation.status}
                     </span>
@@ -749,7 +769,7 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
                           {item.currentFocus.title}
                         </Link>
                         <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700">
-                          {item.currentFocus.status} • {item.currentFocus.progressPercent}%
+                          {item.currentFocus.status}
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500">
@@ -855,7 +875,7 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
                         {p.resource?.displayName} ({p.allocation.responsibility})
                       </span>
                       <span className="text-slate-500">
-                        {p.allocation.allocationPercent}% • {p.allocation.plannedStartDate} &rarr;{' '}
+                        {p.allocation.plannedStartDate} &rarr;{' '}
                         {p.allocation.plannedEndDate}
                       </span>
                     </div>
@@ -880,7 +900,7 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
                         {p.resource?.displayName} ({p.allocation.responsibility})
                       </span>
                       <span className="text-slate-500">
-                        {p.allocation.allocationPercent}% • {p.allocation.status}
+                        {p.allocation.status}
                       </span>
                     </div>
                   ))}
@@ -909,7 +929,6 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
             >
               <option value="resource">Sort: Resource</option>
               <option value="responsibility">Sort: Responsibility</option>
-              <option value="allocation">Sort: Allocation %</option>
               <option value="taskStatus">Sort: Task Status</option>
               <option value="updateStatus">Sort: Update Status</option>
             </select>
@@ -995,10 +1014,9 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
                     </td>
                     <td className="py-3 pr-4 text-slate-700">{row.allocation.responsibility}</td>
                     <td className="py-3 pr-4">
-                      <span className="font-semibold text-slate-800">
-                        {row.allocation.allocationPercent}%
-                      </span>{' '}
-                      <span className="text-[11px] text-slate-500">({row.allocation.status})</span>
+                      <span className="text-[11px] font-medium text-slate-700">
+                        {row.allocation.status}
+                      </span>
                     </td>
                     <td className="py-3 pr-4">
                       {row.currentFocus ? (
@@ -1006,7 +1024,7 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
                           href={`/manager/tasks/${row.currentFocus.taskDocumentId}`}
                           className="font-medium text-indigo-700 hover:underline"
                         >
-                          {row.currentFocus.title} ({row.currentFocus.progressPercent}%)
+                          {row.currentFocus.title} ({row.currentFocus.status})
                         </Link>
                       ) : (
                         <span className="italic text-slate-400">No current task selected</span>
@@ -1069,14 +1087,11 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {t.isOverdue && (
-                      <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
-                        OVERDUE
-                      </span>
-                    )}
-                    <span className="text-slate-600">
-                      {t.status} ({t.progressPercent}%)
-                    </span>
+                    <TaskScheduleBadge
+                      state={t.scheduleState}
+                      label={t.scheduleStateLabel}
+                    />
+                    <span className="text-slate-600">{t.status}</span>
                   </div>
                 </Link>
               ))}
@@ -1161,6 +1176,74 @@ export default function ManagerProjectDetailView({ documentId }: { documentId: s
           )}
         </section>
       </div>
+      {/* 7. Task Issues */}
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Task Issues ({issueSummary.totalIssues})
+            </h2>
+            <p className="text-xs text-slate-500">
+              {issueSummary.unresolvedCount} unresolved • {issueSummary.openCount} open •{' '}
+              {issueSummary.criticalCount} critical
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+            <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-rose-700">
+              Open: {issueSummary.openCount}
+            </span>
+            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800">
+              Ack: {issueSummary.acknowledgedCount}
+            </span>
+            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-indigo-700">
+              In Progress: {issueSummary.inProgressCount}
+            </span>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700">
+              Resolved: {issueSummary.resolvedCount}
+            </span>
+          </div>
+        </div>
+        {taskIssues.length === 0 ? (
+          <p className="text-xs text-slate-500">No issues reported for this project.</p>
+        ) : (
+          <div className="space-y-2 text-xs">
+            {taskIssues.map((issue) => (
+              <Link
+                key={issue.documentId}
+                href={issue.task ? `/manager/tasks/${issue.task.documentId}` : '/manager/tasks'}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 transition hover:border-indigo-300 hover:bg-white"
+              >
+                <div>
+                  <p className="font-semibold text-slate-900">{issue.title}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {issue.task?.title || 'Task'} • Reported by{' '}
+                    {issue.reportedBy?.displayName || 'Resource'}
+                    {issue.assignedTo?.displayName
+                      ? ` • Assigned to ${issue.assignedTo.displayName}`
+                      : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      issue.severity === 'CRITICAL'
+                        ? 'bg-rose-100 text-rose-700'
+                        : issue.severity === 'HIGH'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {issue.severity}
+                  </span>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
+                    {issue.status}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

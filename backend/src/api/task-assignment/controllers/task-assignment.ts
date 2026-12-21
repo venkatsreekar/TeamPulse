@@ -1,5 +1,9 @@
 import { errors } from '@strapi/utils';
 import { intervalsOverlap } from '../../../utils/allocation-capacity';
+import {
+  computeTaskScheduleState,
+  TASK_SCHEDULE_STATE_LABELS,
+} from '../../../utils/dashboard-helpers';
 import { getAsiaKolkataDateString } from '../../../utils/date';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
 import { pruneStaleFocusOnRead } from '../../../utils/dependency-rules';
@@ -29,9 +33,14 @@ function sanitizeAssignment(a: any) {
           title: a.task.title,
           status: a.task.status,
           priority: a.task.priority,
-          progressPercent: Number(a.task.progressPercent ?? 0),
           plannedStartDate: a.task.plannedStartDate ?? null,
           plannedDueDate: a.task.plannedDueDate ?? null,
+          actualCompletedAt: a.task.actualCompletedAt ?? null,
+          scheduleState: computeTaskScheduleState(a.task, getAsiaKolkataDateString(new Date())),
+          scheduleStateLabel:
+            TASK_SCHEDULE_STATE_LABELS[
+              computeTaskScheduleState(a.task, getAsiaKolkataDateString(new Date()))
+            ],
           updatedAt: a.task.updatedAt ?? null,
           project: a.task.project
             ? {
@@ -49,7 +58,6 @@ function sanitizeAssignment(a: any) {
       ? {
           documentId: a.projectAllocation.documentId,
           responsibility: a.projectAllocation.responsibility,
-          allocationPercent: Number(a.projectAllocation.allocationPercent ?? 0),
           status: a.projectAllocation.status,
           plannedStartDate: a.projectAllocation.plannedStartDate,
           plannedEndDate: a.projectAllocation.plannedEndDate,
@@ -519,7 +527,6 @@ export default {
               }
             : null,
           responsibility: alloc.responsibility,
-          allocationPercent: Number(alloc.allocationPercent),
           allocationStatus: alloc.status,
           currentFocusTask: currentFocusAssign
             ? {
@@ -527,7 +534,18 @@ export default {
                 taskDocumentId: currentFocusAssign.task.documentId,
                 title: currentFocusAssign.task.title,
                 status: currentFocusAssign.task.status,
-                progressPercent: Number(currentFocusAssign.task.progressPercent ?? 0),
+                plannedDueDate: currentFocusAssign.task.plannedDueDate ?? null,
+                scheduleState: computeTaskScheduleState(
+                  currentFocusAssign.task,
+                  getAsiaKolkataDateString(new Date())
+                ),
+                scheduleStateLabel:
+                  TASK_SCHEDULE_STATE_LABELS[
+                    computeTaskScheduleState(
+                      currentFocusAssign.task,
+                      getAsiaKolkataDateString(new Date())
+                    )
+                  ],
                 focusChangedAt: currentFocusAssign.focusChangedAt ?? null,
                 updatedAt: currentFocusAssign.task.updatedAt ?? null,
               }
@@ -537,7 +555,12 @@ export default {
             taskDocumentId: a.task.documentId,
             title: a.task.title,
             status: a.task.status,
-            progressPercent: Number(a.task.progressPercent ?? 0),
+            plannedDueDate: a.task.plannedDueDate ?? null,
+            scheduleState: computeTaskScheduleState(a.task, getAsiaKolkataDateString(new Date())),
+            scheduleStateLabel:
+              TASK_SCHEDULE_STATE_LABELS[
+                computeTaskScheduleState(a.task, getAsiaKolkataDateString(new Date()))
+              ],
             updatedAt: a.task.updatedAt ?? null,
           })),
           lastActivityAt: timestamps.length > 0 ? timestamps[timestamps.length - 1] : null,

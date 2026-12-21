@@ -125,25 +125,21 @@ export default function ManagerResourcesView() {
 
                 <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-slate-50/90 p-3 text-center text-xs">
                   <div>
-                    <span className="block text-slate-500">Allocated</span>
-                    <span
-                      className={`font-bold ${
-                        r.availability.isOverAllocated ? 'text-rose-700' : 'text-slate-900'
-                      }`}
-                    >
-                      {r.availability.totalAllocatedPercent}%
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-slate-500">Remaining</span>
-                    <span className="font-bold text-emerald-700">
-                      {r.availability.remainingCapacityPercent}%
-                    </span>
-                  </div>
-                  <div>
                     <span className="block text-slate-500">Active Proj</span>
                     <span className="font-bold text-slate-900">
                       {r.availability.activeProjectsCount}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-slate-500">Upcoming</span>
+                    <span className="font-bold text-indigo-700">
+                      {r.availability.upcomingAllocationsCount}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-slate-500">Completed</span>
+                    <span className="font-bold text-emerald-700">
+                      {r.availability.completedAssignmentsCount}
                     </span>
                   </div>
                 </div>

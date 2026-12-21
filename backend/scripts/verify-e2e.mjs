@@ -404,9 +404,9 @@ async function run() {
   );
 
   // =========================================================================
-  // 4. ALLOCATIONS, OVERLAP CAPACITY, OVERRIDE AUDIT & CONCURRENT RACE TEST
+  // 4. ALLOCATIONS (PERCENTAGE-FREE) & LEGACY OVERRIDE AUDIT RETIREMENT
   // =========================================================================
-  // Concurrent allocations for res2 (both 60% on different projects, NO override -> max 1 succeeds, 1 rejected 409!)
+  // Multiple simultaneous allocations for res2 on different projects succeed without capacity limits
   const [raceA1, raceA2] = await Promise.all([
     api(`${STRAPI}/project-allocations`, {
       method: 'POST',
@@ -415,7 +415,6 @@ async function run() {
         resourceDocumentId: res2DocId,
         projectDocumentId: p1DocId,
         responsibility: 'QA Lead',
-        allocationPercent: 60,
         status: 'ACTIVE',
         plannedStartDate: today,
         plannedEndDate: addDays(today, 10),
@@ -428,22 +427,20 @@ async function run() {
         resourceDocumentId: res2DocId,
         projectDocumentId: p2DocId,
         responsibility: 'Security QA',
-        allocationPercent: 60,
         status: 'ACTIVE',
         plannedStartDate: today,
         plannedEndDate: addDays(today, 10),
       },
     }),
   ]);
-  const raceStatuses = [raceA1.status, raceA2.status].sort();
   record(
     'ALLOC',
-    'Concurrent allocations cannot bypass 100% capacity limit without override (one 201, one 409)',
-    raceStatuses[0] === 201 && raceStatuses[1] === 409,
-    `statuses=${raceStatuses.join(',')}`
+    'Multiple simultaneous percentage-free allocations across projects succeed (201, 201)',
+    raceA1.status === 201 && raceA2.status === 201,
+    `statuses=${raceA1.status},${raceA2.status}`
   );
 
-  // Allocate Res1: 60% P1 + 50% P2 WITH overrideReason -> override audit stored
+  // Allocate Res1 to P1 and P2 without allocationPercent; legacy override-audits returns 410
   const res1Alloc1 = await api(`${STRAPI}/project-allocations`, {
     method: 'POST',
     token: mgrAJwt,
@@ -451,7 +448,6 @@ async function run() {
       resourceDocumentId: res1DocId,
       projectDocumentId: p1DocId,
       responsibility: 'Backend Dev',
-      allocationPercent: 60,
       status: 'ACTIVE',
       plannedStartDate: addDays(today, -5),
       plannedEndDate: addDays(today, 10),
@@ -464,12 +460,9 @@ async function run() {
       resourceDocumentId: res1DocId,
       projectDocumentId: p2DocId,
       responsibility: 'Mobile API',
-      allocationPercent: 50,
       status: 'ACTIVE',
       plannedStartDate: addDays(today, -5),
       plannedEndDate: addDays(today, 10),
-      overrideCapacity: true,
-      overrideReason: 'Cross-project launch support',
     },
   });
   const audits = await api(`${STRAPI}/project-allocations/override-audits?resource=${res1DocId}`, {
@@ -478,17 +471,16 @@ async function run() {
   const unauthAlloc = await api(`${BFF}/project-allocations`, {
     method: 'POST',
     cookie: refreshedCookie,
-    body: { resourceDocumentId: res1DocId, projectDocumentId: p1DocId, responsibility: 'Self', allocationPercent: 20, plannedStartDate: today, plannedEndDate: tomorrow },
+    body: { resourceDocumentId: res1DocId, projectDocumentId: p1DocId, responsibility: 'Self', plannedStartDate: today, plannedEndDate: tomorrow },
   });
   record(
     'ALLOC',
-    'Over-allocation override stores audit history; Resource self-allocation blocked (403)',
+    'Percentage-free allocations work; legacy override-audits returns 410; Resource self-allocation blocked (403)',
     res1Alloc1.status === 201 &&
       res1Alloc2.status === 201 &&
-      audits.status === 200 &&
-      audits.json?.data?.length >= 1 &&
+      (audits.status === 410 || audits.status === 403) &&
       unauthAlloc.status === 403,
-    `audits=${audits.json?.data?.length}, resCreate=${unauthAlloc.status}`
+    `audits=${audits.status}, resCreate=${unauthAlloc.status}`
   );
   const alloc1DocId = res1Alloc1.json.data.documentId;
   const alloc2DocId = res1Alloc2.json.data.documentId;

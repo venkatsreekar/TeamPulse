@@ -39,7 +39,7 @@
     },
     "status": {
       "type": "enumeration",
-      "enum": ["TODO", "IN_PROGRESS", "IN_REVIEW", "COMPLETED", "CANCELLED"],
+      "enum": ["TODO", "IN_PROGRESS", "BLOCKED", "IN_REVIEW", "COMPLETED", "CANCELLED"],
       "default": "TODO",
       "required": true
     },
@@ -47,13 +47,6 @@
       "type": "enumeration",
       "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
       "default": "MEDIUM",
-      "required": true
-    },
-    "progressPercent": {
-      "type": "integer",
-      "default": 0,
-      "min": 0,
-      "max": 100,
       "required": true
     },
     "plannedStartDate": {
@@ -71,6 +64,11 @@
     "actualCompletedAt": {
       "type": "datetime",
       "required": false
+    },
+    "progressPercent": {
+      "type": "integer",
+      "required": false,
+      "private": true
     },
     "createdByMembership": {
       "type": "relation",

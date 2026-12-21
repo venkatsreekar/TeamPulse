@@ -8,10 +8,12 @@ import {
 } from '../../../utils/allocation-capacity';
 import {
   addCalendarDays,
+  computeTaskScheduleState,
   countTasksByStatus,
   formatDependencyLite,
   formatTaskLite,
   isOverdueTask,
+  TASK_SCHEDULE_STATE_LABELS,
 } from '../../../utils/dashboard-helpers';
 import { getAsiaKolkataDateString } from '../../../utils/date';
 import { pruneStaleFocusOnRead } from '../../../utils/dependency-rules';
@@ -459,15 +461,15 @@ export default {
       const pTasks = tasksByProjectId.get(Number(p.id)) ?? [];
       const nonCancelled = pTasks.filter((t) => t.status !== 'CANCELLED');
       const completedCount = nonCancelled.filter((t) => t.status === 'COMPLETED').length;
+      const blockedCount = nonCancelled.filter((t) => t.status === 'BLOCKED').length;
       const overdueCount = pTasks.filter((t) => isOverdueTask(t, today)).length;
+      const pStates = nonCancelled.map((t) => computeTaskScheduleState(t, today));
+      const completedOnTimeCount = pStates.filter((s) => s === 'COMPLETED_ON_TIME').length;
+      const completedLateCount = pStates.filter((s) => s === 'COMPLETED_LATE').length;
+      const completedDateUnavailableCount = pStates.filter(
+        (s) => s === 'COMPLETED_DATE_UNAVAILABLE'
+      ).length;
       const pDeps = unresolvedDepsByProjectId.get(Number(p.id)) ?? [];
-      const avgProgress =
-        nonCancelled.length > 0
-          ? Math.round(
-              nonCancelled.reduce((sum, t) => sum + Number(t.progressPercent ?? 0), 0) /
-                nonCancelled.length
-            )
-          : 0;
 
       return {
         documentId: p.documentId,
@@ -477,9 +479,12 @@ export default {
         priority: p.priority,
         plannedStartDate: p.plannedStartDate ?? null,
         targetEndDate: p.targetEndDate ?? null,
-        taskProgressPercent: avgProgress,
         completedTaskCount: completedCount,
         totalTaskCount: nonCancelled.length,
+        blockedTaskCount: blockedCount,
+        completedOnTimeCount,
+        completedLateCount,
+        completedDateUnavailableCount,
         overdueTaskCount: overdueCount,
         outstandingDependencyCount: pDeps.length,
         managers: Array.isArray(p.assignedManagers)
@@ -559,7 +564,6 @@ export default {
             }
           : null,
         responsibility: alloc.responsibility,
-        allocationPercent: Number(alloc.allocationPercent),
         allocationStatus: alloc.status,
         currentFocusTask: focusAssign
           ? {
@@ -567,7 +571,10 @@ export default {
               taskDocumentId: focusAssign.task.documentId,
               title: focusAssign.task.title,
               status: focusAssign.task.status,
-              progressPercent: Number(focusAssign.task.progressPercent ?? 0),
+              plannedDueDate: focusAssign.task.plannedDueDate ?? null,
+              scheduleState: computeTaskScheduleState(focusAssign.task, today),
+              scheduleStateLabel:
+                TASK_SCHEDULE_STATE_LABELS[computeTaskScheduleState(focusAssign.task, today)],
               focusChangedAt: focusAssign.focusChangedAt ?? null,
               updatedAt: focusAssign.task.updatedAt ?? null,
             }
@@ -577,24 +584,23 @@ export default {
           taskDocumentId: a.task.documentId,
           title: a.task.title,
           status: a.task.status,
-          progressPercent: Number(a.task.progressPercent ?? 0),
+          plannedDueDate: a.task.plannedDueDate ?? null,
+          scheduleState: computeTaskScheduleState(a.task, today),
+          scheduleStateLabel:
+            TASK_SCHEDULE_STATE_LABELS[computeTaskScheduleState(a.task, today)],
           updatedAt: a.task.updatedAt ?? null,
         })),
         lastActivityAt: timestamps.length > 0 ? timestamps[timestamps.length - 1] : null,
       };
     });
 
-    // Resource workload overview using existing allocation-capacity rules
+    // Resource assignment overview (no percentage/capacity math)
     let resourcesWithActiveAllocations = 0;
-    let resourcesWithRemainingCapacity = 0;
-    let overAllocatedResources = 0;
 
     const resourceItems = activeResourceMemberships.map((m) => {
       const rAllocs = allocsByResourceId.get(Number(m.id)) ?? [];
       const availability = buildResourceAvailabilitySummary(rAllocs);
       if (availability.currentAllocationsCount > 0) resourcesWithActiveAllocations += 1;
-      if (availability.remainingCapacityPercent > 0) resourcesWithRemainingCapacity += 1;
-      if (availability.isOverAllocated) overAllocatedResources += 1;
 
       const currentProjects = rAllocs
         .filter(
@@ -607,7 +613,6 @@ export default {
           projectName: a.project?.name ?? 'Project',
           projectKey: a.project?.projectKey ?? '',
           responsibility: a.responsibility,
-          allocationPercent: Number(a.allocationPercent),
           status: a.status,
         }));
 
@@ -622,9 +627,7 @@ export default {
 
       return {
         membership: sanitizeCompanyMembership(m),
-        totalAllocatedPercent: availability.totalAllocatedPercent,
-        remainingCapacityPercent: availability.remainingCapacityPercent,
-        isOverAllocated: availability.isOverAllocated,
+        activeProjectsCount: currentProjects.length,
         currentProjects,
         currentTasksByProject,
       };
@@ -742,8 +745,6 @@ export default {
         resourceOverview: {
           totalActiveResources: activeResourceMemberships.length,
           resourcesWithActiveAllocations,
-          resourcesWithRemainingCapacity,
-          overAllocatedResources,
           inactiveWithUnresolvedAllocations,
           items: resourceItems,
         },
@@ -867,7 +868,6 @@ export default {
       .map((a) => ({
         documentId: a.documentId,
         responsibility: a.responsibility,
-        allocationPercent: Number(a.allocationPercent),
         status: a.status,
         plannedStartDate: a.plannedStartDate,
         plannedEndDate: a.plannedEndDate,
@@ -889,7 +889,6 @@ export default {
       .map((a) => ({
         documentId: a.documentId,
         responsibility: a.responsibility,
-        allocationPercent: Number(a.allocationPercent),
         status: a.status,
         plannedStartDate: a.plannedStartDate,
         plannedEndDate: a.plannedEndDate,
@@ -913,7 +912,6 @@ export default {
       .map((a) => ({
         documentId: a.documentId,
         responsibility: a.responsibility,
-        allocationPercent: Number(a.allocationPercent),
         status: a.status,
         plannedStartDate: a.plannedStartDate,
         plannedEndDate: a.plannedEndDate,
@@ -960,7 +958,6 @@ export default {
       return {
         allocationDocumentId: alloc.documentId,
         allocationStatus: alloc.status,
-        allocationPercent: Number(alloc.allocationPercent),
         responsibility: alloc.responsibility,
         plannedStartDate: alloc.plannedStartDate,
         plannedEndDate: alloc.plannedEndDate,
@@ -978,8 +975,10 @@ export default {
               taskDocumentId: focusAssign.task.documentId,
               title: focusAssign.task.title,
               status: focusAssign.task.status,
-              progressPercent: Number(focusAssign.task.progressPercent ?? 0),
               plannedDueDate: focusAssign.task.plannedDueDate ?? null,
+              scheduleState: computeTaskScheduleState(focusAssign.task, today),
+              scheduleStateLabel:
+                TASK_SCHEDULE_STATE_LABELS[computeTaskScheduleState(focusAssign.task, today)],
               focusChangedAt: focusAssign.focusChangedAt ?? null,
               updatedAt: focusAssign.task.updatedAt ?? null,
             }
@@ -1031,11 +1030,12 @@ export default {
           activeProjectsCount: availability.activeProjectsCount,
           activeAssignedTaskCount: activeAssignedTasks.length,
           inProgressTaskCount: inProgressTasks.length,
+          blockedTaskCount: activeAssignedTasks.filter((t) => t.status === 'BLOCKED').length,
           completedTaskCount: completedTasks.length,
+          completedOnTimeCount: completedTasks.filter((t) => t.scheduleState === 'COMPLETED_ON_TIME').length,
+          completedLateCount: completedTasks.filter((t) => t.scheduleState === 'COMPLETED_LATE').length,
+          completedDateUnavailableCount: completedTasks.filter((t) => t.scheduleState === 'COMPLETED_DATE_UNAVAILABLE').length,
           overdueTaskCount: overdueTasks.length,
-          totalAllocatedPercent: availability.totalAllocatedPercent,
-          remainingCapacityPercent: availability.remainingCapacityPercent,
-          isOverAllocated: availability.isOverAllocated,
         },
         myCurrentWork,
         myTasks: {

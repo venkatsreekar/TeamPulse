@@ -8,7 +8,6 @@ const { NotFoundError } = errors;
 const MEMBERSHIP_UID = 'api::company-membership.company-membership';
 const TEAM_UID = 'api::team.team';
 const ALLOCATION_UID = 'api::project-allocation.project-allocation';
-const AUDIT_UID = 'api::allocation-override-audit.allocation-override-audit';
 
 function toIntervalLike(a: any): AllocationIntervalLike {
   return {
@@ -19,7 +18,6 @@ function toIntervalLike(a: any): AllocationIntervalLike {
     projectName: a.project?.name ?? null,
     projectKey: a.project?.projectKey ?? null,
     responsibility: a.responsibility,
-    allocationPercent: Number(a.allocationPercent),
     status: String(a.status),
     plannedStartDate: String(a.plannedStartDate),
     plannedEndDate: String(a.plannedEndDate),
@@ -30,7 +28,6 @@ function sanitizeAllocationForResource(a: any) {
   return {
     documentId: a.documentId,
     responsibility: a.responsibility,
-    allocationPercent: Number(a.allocationPercent),
     status: a.status,
     plannedStartDate: a.plannedStartDate,
     plannedEndDate: a.plannedEndDate,
@@ -157,7 +154,7 @@ export default {
       throw new NotFoundError('Resource not found');
     }
 
-    const [allocations, teams, audits] = await Promise.all([
+    const [allocations, teams] = await Promise.all([
       strapi.db.query(ALLOCATION_UID).findMany({
         where: {
           company: { id: company.id },
@@ -171,17 +168,6 @@ export default {
           company: { id: company.id },
           members: { id: resource.id },
         },
-      }),
-      strapi.db.query(AUDIT_UID).findMany({
-        where: {
-          company: { id: company.id },
-          resourceMembership: { id: resource.id },
-        },
-        populate: {
-          project: true,
-          managerMembership: { populate: ['user'] },
-        },
-        orderBy: { overriddenAt: 'desc' },
       }),
     ]);
 
@@ -197,25 +183,6 @@ export default {
         })),
         availability,
         allocations: (allocations as any[]).map(sanitizeAllocationForResource),
-        overrideAudits: (audits as any[]).map((aud) => ({
-          documentId: aud.documentId,
-          overrideReason: aud.overrideReason,
-          previousTotalPercent: aud.previousTotalPercent,
-          newTotalPercent: aud.newTotalPercent,
-          allocationPercentBefore: aud.allocationPercentBefore,
-          allocationPercentAfter: aud.allocationPercentAfter,
-          overriddenAt: aud.overriddenAt,
-          project: aud.project
-            ? {
-                documentId: aud.project.documentId,
-                name: aud.project.name,
-                projectKey: aud.project.projectKey,
-              }
-            : null,
-          manager: aud.managerMembership
-            ? sanitizeCompanyMembership(aud.managerMembership)
-            : null,
-        })),
       },
     };
   },

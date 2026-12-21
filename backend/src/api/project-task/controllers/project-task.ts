@@ -1,5 +1,10 @@
 import { errors } from '@strapi/utils';
 import {
+  computeTaskScheduleState,
+  TASK_SCHEDULE_STATE_LABELS,
+} from '../../../utils/dashboard-helpers';
+import { getAsiaKolkataDateString } from '../../../utils/date';
+import {
   clearCurrentFocusForTask,
   getUnsatisfiedDependenciesForStatus,
   pruneStaleFocusOnRead,
@@ -40,17 +45,22 @@ function sanitizeTask(task: any, actorMembership?: any) {
         (a: any) => Number(a.resourceMembership?.id) === Number(actorMembership?.id)
       );
 
+  const todayKolkata = getAsiaKolkataDateString(new Date());
+  const scheduleState = computeTaskScheduleState(task, todayKolkata);
+
   return {
     documentId: task.documentId ?? null,
     title: String(task.title ?? ''),
     description: task.description ?? null,
     status: String(task.status ?? 'TODO') as TaskStatus,
     priority: String(task.priority ?? 'MEDIUM'),
-    progressPercent: Number(task.progressPercent ?? 0),
     plannedStartDate: task.plannedStartDate ?? null,
     plannedDueDate: task.plannedDueDate ?? null,
     actualStartDate: task.actualStartDate ?? null,
     actualCompletedAt: task.actualCompletedAt ?? null,
+    scheduleState,
+    scheduleStateLabel: TASK_SCHEDULE_STATE_LABELS[scheduleState],
+    isOverdue: scheduleState === 'OVERDUE',
     company: task.company ? sanitizeCompany(task.company) : null,
     project: task.project
       ? {
@@ -83,14 +93,6 @@ function sanitizeTask(task: any, actorMembership?: any) {
     createdAt: task.createdAt ?? null,
     updatedAt: task.updatedAt ?? null,
   };
-}
-
-function parseProgressPercent(raw: unknown): number {
-  const num = typeof raw === 'number' ? raw : Number(raw);
-  if (!Number.isInteger(num) || num < 0 || num > 100) {
-    throw new ValidationError('progressPercent must be an integer between 0 and 100');
-  }
-  return num;
 }
 
 export default {
@@ -227,7 +229,6 @@ export default {
         'teamDocumentId',
         'status',
         'priority',
-        'progressPercent',
         'plannedStartDate',
         'plannedDueDate',
       ],
@@ -276,12 +277,6 @@ export default {
       body.priority !== undefined
         ? validateEnum(body.priority, TASK_PRIORITIES, 'priority')
         : 'MEDIUM';
-    const progressPercent =
-      body.progressPercent !== undefined
-        ? parseProgressPercent(body.progressPercent)
-        : status === 'COMPLETED'
-          ? 100
-          : 0;
 
     const plannedStartDate = validateOptionalDate(body.plannedStartDate, 'plannedStartDate') ?? null;
     const plannedDueDate = validateOptionalDate(body.plannedDueDate, 'plannedDueDate') ?? null;
@@ -299,7 +294,6 @@ export default {
         team: teamId,
         status,
         priority,
-        progressPercent,
         plannedStartDate,
         plannedDueDate,
         actualStartDate: status === 'IN_PROGRESS' ? nowIso.slice(0, 10) : null,
@@ -362,8 +356,8 @@ export default {
       }
       assertOnlyAllowedKeys(
         body,
-        ['status', 'progressPercent'],
-        'Resources can only update status and progressPercent on assigned tasks'
+        ['status'],
+        'Resources can only update status on assigned tasks'
       );
       if (body.status === 'CANCELLED') {
         throw new ForbiddenError('Resources cannot cancel tasks');
@@ -377,7 +371,6 @@ export default {
           'teamDocumentId',
           'status',
           'priority',
-          'progressPercent',
           'plannedStartDate',
           'plannedDueDate',
           'actualStartDate',
@@ -397,9 +390,6 @@ export default {
     }
     if (body.priority !== undefined) {
       updateData.priority = validateEnum(body.priority, TASK_PRIORITIES, 'priority');
-    }
-    if (body.progressPercent !== undefined) {
-      updateData.progressPercent = parseProgressPercent(body.progressPercent);
     }
     if (body.plannedStartDate !== undefined) {
       updateData.plannedStartDate =
@@ -472,9 +462,6 @@ export default {
       }
       if (nextStatus === 'COMPLETED') {
         updateData.actualCompletedAt = nowIso;
-        if (updateData.progressPercent === undefined) {
-          updateData.progressPercent = 100;
-        }
       } else if (existing.status === 'COMPLETED') {
         // Reopening a completed task clears completion timestamp
         updateData.actualCompletedAt = null;

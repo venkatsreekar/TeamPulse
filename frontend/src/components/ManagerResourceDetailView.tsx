@@ -67,7 +67,6 @@ export default function ManagerResourceDetailView({ documentId }: { documentId: 
   }
 
   const allocs = resource.allocations ?? [];
-  const audits = resource.overrideAudits ?? [];
 
   return (
     <div className="space-y-6">
@@ -107,32 +106,22 @@ export default function ManagerResourceDetailView({ documentId }: { documentId: 
           </span>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-4">
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl bg-slate-50 p-3 text-center">
-            <span className="block text-[11px] font-semibold text-slate-500">Current Allocated</span>
-            <span
-              className={`mt-1 block text-lg font-bold ${
-                resource.availability.isOverAllocated ? 'text-rose-700' : 'text-slate-900'
-              }`}
-            >
-              {resource.availability.totalAllocatedPercent}%
-            </span>
-          </div>
-          <div className="rounded-2xl bg-slate-50 p-3 text-center">
-            <span className="block text-[11px] font-semibold text-slate-500">Remaining Capacity</span>
-            <span className="mt-1 block text-lg font-bold text-emerald-700">
-              {resource.availability.remainingCapacityPercent}%
+            <span className="block text-[11px] font-semibold text-slate-500">Active Projects</span>
+            <span className="mt-1 block text-lg font-bold text-slate-900">
+              {resource.availability.activeProjectsCount}
             </span>
           </div>
           <div className="rounded-2xl bg-slate-50 p-3 text-center">
             <span className="block text-[11px] font-semibold text-slate-500">Upcoming</span>
-            <span className="mt-1 block text-lg font-bold text-slate-900">
+            <span className="mt-1 block text-lg font-bold text-indigo-700">
               {resource.availability.upcomingAllocationsCount}
             </span>
           </div>
           <div className="rounded-2xl bg-slate-50 p-3 text-center">
             <span className="block text-[11px] font-semibold text-slate-500">Completed</span>
-            <span className="mt-1 block text-lg font-bold text-slate-900">
+            <span className="mt-1 block text-lg font-bold text-emerald-700">
               {resource.availability.completedAssignmentsCount}
             </span>
           </div>
@@ -152,7 +141,6 @@ export default function ManagerResourceDetailView({ documentId }: { documentId: 
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-2 pr-3">Project</th>
                   <th className="py-2 pr-3">Responsibility</th>
-                  <th className="py-2 pr-3">Allocation</th>
                   <th className="py-2 pr-3">Status</th>
                   <th className="py-2 pr-3">Planned Dates</th>
                   <th className="py-2">Actual Dates</th>
@@ -165,7 +153,6 @@ export default function ManagerResourceDetailView({ documentId }: { documentId: 
                       {a.project ? `${a.project.projectKey} — ${a.project.name}` : '—'}
                     </td>
                     <td className="py-2.5 pr-3 text-slate-700">{a.responsibility}</td>
-                    <td className="py-2.5 pr-3 font-bold text-slate-900">{a.allocationPercent}%</td>
                     <td className="py-2.5 pr-3 font-semibold">{a.status}</td>
                     <td className="py-2.5 pr-3 text-slate-600">
                       {a.plannedStartDate} → {a.plannedEndDate}
@@ -183,29 +170,6 @@ export default function ManagerResourceDetailView({ documentId }: { documentId: 
         )}
       </section>
 
-      {audits.length > 0 && (
-        <section className="rounded-3xl border border-amber-200 bg-amber-50/70 p-6 shadow-sm">
-          <h3 className="text-base font-bold text-amber-900">
-            Capacity Override History ({audits.length})
-          </h3>
-          <div className="mt-3 space-y-2 text-xs text-amber-900">
-            {audits.map((aud) => (
-              <div key={aud.documentId} className="rounded-2xl bg-white/80 p-3">
-                <p className="font-semibold">
-                  {aud.project?.projectKey}: {aud.previousTotalPercent}% → {aud.newTotalPercent}% (
-                  {aud.allocationPercentBefore}% → {aud.allocationPercentAfter}%)
-                </p>
-                <p className="mt-1 text-slate-700">Reason: {aud.overrideReason}</p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  By {aud.manager?.displayName ?? 'Manager'} on{' '}
-                  {new Date(aud.overriddenAt).toLocaleString()}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Current Work & Task History */}
       <section className="rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md">
         <h3 className="text-base font-bold text-slate-900">
@@ -221,13 +185,12 @@ export default function ManagerResourceDetailView({ documentId }: { documentId: 
                   <span className="font-bold text-slate-900">
                     {cw.project?.projectKey} — {cw.project?.name} ({cw.responsibility})
                   </span>
-                  <span className="text-slate-500">{cw.allocationPercent}%</span>
+                  <span className="text-slate-500">{cw.allocationStatus}</span>
                 </div>
                 <div className="mt-1.5">
                   {cw.currentFocusTask ? (
                     <span className="font-semibold text-emerald-700">
-                      Current Focus: {cw.currentFocusTask.title} ({cw.currentFocusTask.status} •{' '}
-                      {cw.currentFocusTask.progressPercent}%)
+                      Current Focus: {cw.currentFocusTask.title} ({cw.currentFocusTask.status})
                     </span>
                   ) : (
                     <span className="italic text-slate-500">No current task selected</span>

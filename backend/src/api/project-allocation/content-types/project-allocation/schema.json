@@ -5,7 +5,7 @@
     "singularName": "project-allocation",
     "pluralName": "project-allocations",
     "displayName": "ProjectAllocation",
-    "description": "Resource-to-Project assignment with per-project responsibility, capacity %, and dates"
+    "description": "Resource-to-Project assignment with per-project responsibility, status, and dates"
   },
   "options": {
     "draftAndPublish": false
@@ -33,12 +33,6 @@
       "minLength": 2,
       "maxLength": 100
     },
-    "allocationPercent": {
-      "type": "integer",
-      "required": true,
-      "min": 1,
-      "max": 100
-    },
     "status": {
       "type": "enumeration",
       "enum": ["PLANNED", "ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"],
@@ -65,16 +59,15 @@
       "type": "text",
       "required": false
     },
+    "allocationPercent": {
+      "type": "integer",
+      "required": false,
+      "private": true
+    },
     "createdByMembership": {
       "type": "relation",
       "relation": "manyToOne",
       "target": "api::company-membership.company-membership"
-    },
-    "overrideAudits": {
-      "type": "relation",
-      "relation": "oneToMany",
-      "target": "api::allocation-override-audit.allocation-override-audit",
-      "mappedBy": "allocation"
     }
   }
 }
