@@ -8,6 +8,7 @@ import type {
   ProjectAllocationSummary,
   ProjectSummary,
   ResourceWithAvailability,
+  TeamSummary,
 } from '@/types/teampulse';
 
 interface OverAllocationDetails {
@@ -29,7 +30,10 @@ export default function ManagerAllocationsView() {
   const [allocations, setAllocations] = useState<ProjectAllocationSummary[]>([]);
   const [resources, setResources] = useState<ResourceWithAvailability[]>([]);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [audits, setAudits] = useState<AllocationOverrideAuditSummary[]>([]);
+  const [currentRole, setCurrentRole] = useState<string | null>(null);
+  const [currentMembershipDocId, setCurrentMembershipDocId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,11 +64,13 @@ export default function ManagerAllocationsView() {
     setLoading(true);
     setError(null);
     try {
-      const [allocRes, resRes, projRes, audRes] = await Promise.all([
+      const [allocRes, resRes, projRes, audRes, teamRes, meRes] = await Promise.all([
         fetch('/api/project-allocations?pageSize=100', { cache: 'no-store' }),
         fetch('/api/resources?status=ACTIVE&pageSize=100', { cache: 'no-store' }),
         fetch('/api/projects?pageSize=100', { cache: 'no-store' }),
         fetch('/api/project-allocations/override-audits', { cache: 'no-store' }),
+        fetch('/api/teams?pageSize=100', { cache: 'no-store' }),
+        fetch('/api/auth/me', { cache: 'no-store' }),
       ]);
       if (allocRes.status === 401 || resRes.status === 401 || projRes.status === 401) {
         router.replace('/manager/login');
@@ -72,11 +78,13 @@ export default function ManagerAllocationsView() {
         return;
       }
 
-      const [allocJson, resJson, projJson, audJson] = await Promise.all([
+      const [allocJson, resJson, projJson, audJson, teamJson, meJson] = await Promise.all([
         allocRes.json().catch(() => ({})),
         resRes.json().catch(() => ({})),
         projRes.json().catch(() => ({})),
         audRes.json().catch(() => ({})),
+        teamRes.json().catch(() => ({})),
+        meRes.json().catch(() => ({})),
       ]);
 
       if (allocRes.ok) setAllocations(Array.isArray(allocJson.data) ? allocJson.data : []);
@@ -86,6 +94,11 @@ export default function ManagerAllocationsView() {
         setProjects(list.filter((p) => p.status !== 'ARCHIVED'));
       }
       if (audRes.ok) setAudits(Array.isArray(audJson.data) ? audJson.data : []);
+      if (teamRes.ok) setTeams(Array.isArray(teamJson.data) ? teamJson.data : []);
+      if (meRes.ok && meJson.user?.membership) {
+        setCurrentRole(meJson.user.membership.membershipType ?? null);
+        setCurrentMembershipDocId(meJson.user.membership.documentId ?? null);
+      }
     } catch {
       setError('Unable to load allocations');
     } finally {
@@ -205,37 +218,71 @@ export default function ManagerAllocationsView() {
         className="space-y-4 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-sm backdrop-blur-md"
       >
         <h3 className="text-base font-bold text-slate-900">Allocate Resource to Project</h3>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <select
-            value={resourceDocId}
-            onChange={(e) => {
-              setResourceDocId(e.target.value);
-              setOverrideWarning(null);
-            }}
-            required
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Select Active Resource...</option>
-            {resources.map((r) => (
-              <option key={r.documentId!} value={r.documentId!}>
-                {r.displayName} (Avail: {r.availability.remainingCapacityPercent}%)
-              </option>
-            ))}
-          </select>
+        {(() => {
+          const isOwner = currentRole === 'PRIMARY_OWNER';
+          const managedResourceIds = new Set(
+            teams
+              .filter((t) =>
+                Boolean(
+                  currentMembershipDocId &&
+                    t.managers.some((m) => m.documentId === currentMembershipDocId)
+                )
+              )
+              .flatMap((t) => t.members.map((m) => m.documentId).filter(Boolean))
+          );
+          const selectableResources = isOwner
+            ? resources
+            : resources.filter((r) => r.documentId && managedResourceIds.has(r.documentId));
+          const selectableProjects = isOwner
+            ? projects
+            : projects.filter((p) =>
+                Boolean(
+                  currentMembershipDocId &&
+                    p.managers.some((m) => m.documentId === currentMembershipDocId)
+                )
+              );
 
-          <select
-            value={projectDocId}
-            onChange={(e) => setProjectDocId(e.target.value)}
-            required
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Select Project...</option>
-            {projects.map((p) => (
-              <option key={p.documentId} value={p.documentId}>
-                {p.projectKey} — {p.name}
-              </option>
-            ))}
-          </select>
+          return (
+            <>
+              {!isOwner &&
+                (selectableResources.length === 0 || selectableProjects.length === 0) && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    {selectableResources.length === 0
+                      ? 'No active Resources are in teams assigned to you yet. Add Resources to your team first.'
+                      : 'No active Projects are assigned to you yet.'}
+                  </p>
+                )}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <select
+                  value={resourceDocId}
+                  onChange={(e) => {
+                    setResourceDocId(e.target.value);
+                    setOverrideWarning(null);
+                  }}
+                  required
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Select Active Resource...</option>
+                  {selectableResources.map((r) => (
+                    <option key={r.documentId!} value={r.documentId!}>
+                      {r.displayName} (Avail: {r.availability.remainingCapacityPercent}%)
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={projectDocId}
+                  onChange={(e) => setProjectDocId(e.target.value)}
+                  required
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Select Project...</option>
+                  {selectableProjects.map((p) => (
+                    <option key={p.documentId} value={p.documentId}>
+                      {p.projectKey} — {p.name}
+                    </option>
+                  ))}
+                </select>
 
           <input
             type="text"
@@ -306,6 +353,9 @@ export default function ManagerAllocationsView() {
             />
           </label>
         </div>
+            </>
+          );
+        })()}
 
         {overrideWarning && (
           <div className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">

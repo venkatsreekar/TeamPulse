@@ -246,8 +246,32 @@ export default {
     if (!project) {
       throw new NotFoundError('Project not found in your company');
     }
-    assertCanManageProject(actorMembership, project);
-    await assertCanManageResource(strapi, Number(company.id), actorMembership, Number(resource.id));
+    try {
+      assertCanManageProject(actorMembership, project);
+    } catch (err: any) {
+      ctx.status = 403;
+      ctx.body = {
+        error: {
+          status: 403,
+          name: 'ForbiddenError',
+          message: err?.message || 'You can only allocate to projects assigned to you',
+        },
+      };
+      return;
+    }
+    try {
+      await assertCanManageResource(strapi, Number(company.id), actorMembership, Number(resource.id));
+    } catch (err: any) {
+      ctx.status = 403;
+      ctx.body = {
+        error: {
+          status: 403,
+          name: 'ForbiddenError',
+          message: err?.message || 'You can only allocate resources belonging to teams you manage',
+        },
+      };
+      return;
+    }
     if (project.status === 'ARCHIVED') {
       throw new ValidationError('Cannot allocate Resources to an archived project');
     }
