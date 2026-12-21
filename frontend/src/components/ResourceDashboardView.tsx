@@ -132,88 +132,131 @@ export default function ResourceDashboardView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-2xl border border-emerald-100 bg-gradient-to-r from-white via-emerald-50/40 to-sky-50/40 p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <RoleIconBadge membershipType="RESOURCE" size="sm" />
-              <h1 className="text-2xl font-bold text-slate-900">
-                Welcome, {membership?.displayName || 'Resource'}
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Hi, {membership?.displayName || 'Resource'}
               </h1>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                Resource Dashboard
+              <span className="rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                My Workspace
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {company?.name} • Personal workspace as of {asOfDate} (Asia/Kolkata)
+            <p className="text-xs font-medium text-slate-500">
+              {company?.name} • {asOfDate} (IST) • {personalOverview.activeProjectsCount} Active Project{personalOverview.activeProjectsCount === 1 ? '' : 's'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void fetchDashboard()}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/resource/my-work/tasks"
+              className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+            >
+              My Tasks
+            </Link>
+            <Link
+              href="/resource/daily-updates"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/40"
+            >
+              Daily Update
+            </Link>
+            <button
+              type="button"
+              onClick={() => void fetchDashboard()}
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Personal Overview Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Link
           href="/resource/my-work/allocations"
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300"
+          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Active Assignments</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {personalOverview.activeAllocationCount}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-600">
-            {personalOverview.activeProjectsCount} active project{personalOverview.activeProjectsCount === 1 ? '' : 's'}
-          </p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              My Projects
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+              {personalOverview.activeAllocationCount}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {personalOverview.activeProjectsCount} active assignment{personalOverview.activeProjectsCount === 1 ? '' : 's'}
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+          </span>
         </Link>
 
         <Link
           href="/resource/my-work/tasks"
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300"
+          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Assigned Tasks</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {personalOverview.activeAssignedTaskCount}
-          </p>
-          <p className="mt-0.5 text-xs text-indigo-600">
-            {personalOverview.inProgressTaskCount} in progress •{' '}
-            {personalOverview.blockedTaskCount ?? 0} blocked
-          </p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Open Tasks
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+              {personalOverview.activeAssignedTaskCount}
+            </p>
+            <p className="mt-1 text-xs font-medium text-sky-700">
+              {personalOverview.inProgressTaskCount} in progress • {personalOverview.blockedTaskCount ?? 0} blocked
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 transition group-hover:bg-sky-600 group-hover:text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          </span>
         </Link>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Completed / Overdue</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-600">
-            {personalOverview.completedTaskCount}{' '}
-            <span className="text-base font-semibold text-rose-600">
-              / {personalOverview.overdueTaskCount}
-            </span>
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {personalOverview.completedOnTimeCount ?? 0} on time •{' '}
-            {personalOverview.completedLateCount ?? 0} late •{' '}
-            {personalOverview.completedDateUnavailableCount ?? 0} date unavailable
-          </p>
+        <div className="flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Completed
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-emerald-700">
+              {personalOverview.completedTaskCount}
+              {personalOverview.overdueTaskCount > 0 && (
+                <span className="ml-2 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                  {personalOverview.overdueTaskCount} overdue
+                </span>
+              )}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {personalOverview.completedOnTimeCount ?? 0} on time •{' '}
+              {personalOverview.completedLateCount ?? 0} late •{' '}
+              {personalOverview.completedDateUnavailableCount ?? 0} date unavailable
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+          </span>
         </div>
 
         <Link
           href="/resource/daily-updates"
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300"
+          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Today&apos;s Daily Updates</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {(myDailyUpdates.todayGeneralUpdate ? 1 : 0) +
-              myDailyUpdates.todayProjectUpdates.length}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            General: {myDailyUpdates.todayGeneralUpdate?.status || 'Not logged'}
-          </p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Today&apos;s Log
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+              {(myDailyUpdates.todayGeneralUpdate ? 1 : 0) +
+                myDailyUpdates.todayProjectUpdates.length}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              General: {myDailyUpdates.todayGeneralUpdate?.status || 'Not logged'}
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition group-hover:bg-amber-500 group-hover:text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+          </span>
         </Link>
       </div>
 

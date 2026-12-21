@@ -164,32 +164,47 @@ export default function ManagerDashboardView() {
   return (
     <div className="space-y-6">
       {/* Header / Company Overview */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-slate-900">
+      <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-white via-indigo-50/40 to-sky-50/40 p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                 {companyOverview.company?.name || 'Company Workspace'}
               </h1>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 {companyOverview.company?.status || 'ACTIVE'}
               </span>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                {isPrimaryOwner ? 'Primary Owner Dashboard' : 'Manager Dashboard'}
+              <span className="rounded-full bg-indigo-100/80 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                {isPrimaryOwner ? 'Primary Owner' : 'Manager'}
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Operational snapshot as of {asOfDate} (Asia/Kolkata) • Active Teams:{' '}
-              {companyOverview.activeTeamCount} • Active Managers: {companyOverview.activeManagerCount}
+            <p className="text-xs font-medium text-slate-500">
+              {asOfDate} (IST) • {companyOverview.activeTeamCount} Teams •{' '}
+              {companyOverview.activeManagerCount} Managers • {companyOverview.activeProjectCount} Active Projects
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void fetchDashboard()}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/manager/projects"
+              className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+            >
+              Projects
+            </Link>
+            <Link
+              href="/manager/tasks"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+            >
+              Tasks
+            </Link>
+            <button
+              type="button"
+              onClick={() => void fetchDashboard()}
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
       </div>
 
@@ -286,62 +301,92 @@ export default function ManagerDashboardView() {
       )}
 
       {/* Key Overview Statistics */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Link
           href="/manager/projects"
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300"
+          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Active Projects</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {companyOverview.activeProjectCount}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500">of {projectOverview.totalProjects} total</p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Projects
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+              {companyOverview.activeProjectCount}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {companyOverview.activeProjectCount} active of {projectOverview.totalProjects}
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+          </span>
         </Link>
 
         <Link
           href="/manager/resources"
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300"
+          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Active Resources</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {resourceOverview.totalActiveResources}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {resourceOverview.resourcesWithActiveAllocations} assigned to projects
-          </p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Resources
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+              {resourceOverview.totalActiveResources}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {resourceOverview.resourcesWithActiveAllocations} on active projects
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 transition group-hover:bg-sky-600 group-hover:text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+          </span>
         </Link>
 
         <Link
           href="/manager/tasks"
-          className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500/80 bg-white p-4 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Active / Completed Tasks</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {taskDependencyOverview.totalActiveTasks}{' '}
-            <span className="text-base font-medium text-emerald-600">
-              / {taskDependencyOverview.completedTasks}
-            </span>
-          </p>
-          <p className="mt-0.5 text-xs text-rose-600">
-            {taskDependencyOverview.overdueTasksCount} overdue
-          </p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Tasks Done
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-emerald-700">
+              {taskDependencyOverview.completedTasks}
+              <span className="ml-1 text-base font-medium text-slate-400">
+                / {taskDependencyOverview.totalActiveTasks + taskDependencyOverview.completedTasks}
+              </span>
+            </p>
+            <p className="mt-1 text-xs font-medium text-rose-600">
+              {taskDependencyOverview.overdueTasksCount} overdue right now
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-600 group-hover:text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+          </span>
         </Link>
 
         <Link
           href="/manager/tasks"
-          className="rounded-xl border border-slate-200 border-t-2 border-t-rose-500/80 bg-white p-4 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md"
+          className="group flex items-start justify-between rounded-2xl border border-rose-200/70 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md"
         >
-          <p className="text-xs font-medium text-slate-500">Risks &amp; Blocked Work</p>
-          <p className="mt-1 text-2xl font-bold text-rose-700">
-            {taskDependencyOverview.criticalDependenciesCount +
-              taskDependencyOverview.delayedDependenciesCount +
-              (taskDependencyOverview.tasksByStatus.BLOCKED ?? 0)}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-600">
-            {taskDependencyOverview.tasksByStatus.BLOCKED ?? 0} blocked tasks •{' '}
-            {taskDependencyOverview.criticalDependenciesCount} critical •{' '}
-            {taskDependencyOverview.delayedDependenciesCount} delayed deps
-          </p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-rose-600">
+              Needs Attention
+            </p>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-rose-700">
+              {taskDependencyOverview.criticalDependenciesCount +
+                taskDependencyOverview.delayedDependenciesCount +
+                (taskDependencyOverview.tasksByStatus.BLOCKED ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {taskDependencyOverview.tasksByStatus.BLOCKED ?? 0} blocked •{' '}
+              {taskDependencyOverview.criticalDependenciesCount} critical •{' '}
+              {taskDependencyOverview.delayedDependenciesCount} delayed
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover:bg-rose-600 group-hover:text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
+          </span>
         </Link>
       </div>
 
