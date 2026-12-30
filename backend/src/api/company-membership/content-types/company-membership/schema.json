@@ -50,12 +50,6 @@
       "type": "string",
       "required": false,
       "maxLength": 100
-    },
-    "primaryOwnerCompanyKey": {
-      "type": "string",
-      "unique": true,
-      "private": true,
-      "required": false
     }
   }
 }

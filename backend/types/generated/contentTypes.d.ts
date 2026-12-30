@@ -688,9 +688,6 @@ export interface ApiCompanyMembershipCompanyMembership
       ['PRIMARY_OWNER', 'MANAGER', 'RESOURCE']
     > &
       Schema.Attribute.Required;
-    primaryOwnerCompanyKey: Schema.Attribute.String &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
     publishedAt: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<['ACTIVE', 'INACTIVE']> &
       Schema.Attribute.Required &
@@ -750,14 +747,6 @@ export interface ApiCompanyCompany extends Struct.CollectionTypeSchema {
         maxLength: 120;
         minLength: 2;
       }>;
-    ownershipTransfers: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::ownership-transfer-request.ownership-transfer-request'
-    >;
-    paymentTransactions: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::demo-payment-transaction.demo-payment-transaction'
-    >;
     publishedAt: Schema.Attribute.DateTime;
     slug: Schema.Attribute.String &
       Schema.Attribute.Required &
@@ -771,10 +760,6 @@ export interface ApiCompanyCompany extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'PENDING_ACTIVATION'>;
-    subscription: Schema.Attribute.Relation<
-      'oneToOne',
-      'api::subscription.subscription'
-    >;
     timezone: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 64;
@@ -814,14 +799,6 @@ export interface ApiDailyLogDailyLog extends Struct.CollectionTypeSchema {
     plannedWork: Schema.Attribute.Text & Schema.Attribute.Required;
     project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
     publishedAt: Schema.Attribute.DateTime;
-    relatedAssignments: Schema.Attribute.Relation<
-      'manyToMany',
-      'api::task-assignment.task-assignment'
-    >;
-    relatedDependencies: Schema.Attribute.Relation<
-      'manyToMany',
-      'api::dependency.dependency'
-    >;
     resourceMembership: Schema.Attribute.Relation<
       'manyToOne',
       'api::company-membership.company-membership'
@@ -1304,7 +1281,6 @@ export interface ApiIssueNotificationIssueNotification
     isRead: Schema.Attribute.Boolean &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<false>;
-    issue: Schema.Attribute.Relation<'manyToOne', 'api::task-issue.task-issue'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1377,14 +1353,6 @@ export interface ApiKbArticleKbArticle extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
     publishedAt: Schema.Attribute.DateTime;
-    relatedDependency: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::dependency.dependency'
-    >;
-    relatedTask: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::project-task.project-task'
-    >;
     resourceType: Schema.Attribute.Enumeration<
       ['KT_DOC', 'RECORDING_VIDEO', 'NOTES']
     > &
@@ -1591,7 +1559,6 @@ export interface ApiProjectAllocationProjectAllocation
   attributes: {
     actualEndDate: Schema.Attribute.Date;
     actualStartDate: Schema.Attribute.Date;
-    allocationPercent: Schema.Attribute.Integer & Schema.Attribute.Private;
     company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -1851,10 +1818,6 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
       'api::project.project'
     > &
       Schema.Attribute.Private;
-    managers: Schema.Attribute.Relation<
-      'manyToMany',
-      'api::company-membership.company-membership'
-    >;
     name: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
@@ -1884,7 +1847,6 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'PLANNING'>;
     targetEndDate: Schema.Attribute.Date;
-    teams: Schema.Attribute.Relation<'manyToMany', 'api::team.team'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2811,10 +2773,6 @@ export interface PluginUsersPermissionsUser
     role: Schema.Attribute.Relation<
       'manyToOne',
       'plugin::users-permissions.role'
-    >;
-    teamProfile: Schema.Attribute.Relation<
-      'oneToOne',
-      'api::team-profile.team-profile'
     >;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &

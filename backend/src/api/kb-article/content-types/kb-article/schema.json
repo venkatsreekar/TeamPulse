@@ -96,16 +96,6 @@
     "articlePublishedAt": {
       "type": "datetime",
       "required": false
-    },
-    "relatedTask": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::project-task.project-task"
-    },
-    "relatedDependency": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::dependency.dependency"
     }
   }
 }

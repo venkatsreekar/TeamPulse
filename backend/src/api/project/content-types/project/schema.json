@@ -67,17 +67,6 @@
       "relation": "manyToOne",
       "target": "api::company.company"
     },
-    "teams": {
-      "type": "relation",
-      "relation": "manyToMany",
-      "target": "api::team.team",
-      "inversedBy": "projects"
-    },
-    "managers": {
-      "type": "relation",
-      "relation": "manyToMany",
-      "target": "api::company-membership.company-membership"
-    },
     "createdByMembership": {
       "type": "relation",
       "relation": "manyToOne",

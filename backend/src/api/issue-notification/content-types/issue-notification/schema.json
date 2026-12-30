@@ -22,11 +22,6 @@
       "relation": "manyToOne",
       "target": "api::company-membership.company-membership"
     },
-    "issue": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::task-issue.task-issue"
-    },
     "projectIssue": {
       "type": "relation",
       "relation": "manyToOne",

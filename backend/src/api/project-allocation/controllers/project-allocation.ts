@@ -12,7 +12,6 @@ import {
   sanitizeCompany,
   sanitizeCompanyMembership,
 } from '../../../utils/tenancy';
-import { clearCurrentFocusForAllocation } from '../../../utils/dependency-rules';
 import {
   assertOnlyAllowedKeys,
   optionalNullableString,
@@ -464,10 +463,6 @@ export default {
       },
     });
 
-    if (nextStatus === 'CANCELLED' || nextStatus === 'COMPLETED') {
-      await clearCurrentFocusForAllocation(strapi, Number(existing.id));
-    }
-
     ctx.body = {
       data: sanitizeAllocation(updated),
     };
@@ -497,8 +492,6 @@ export default {
         createdByMembership: { populate: { user: true } },
       },
     });
-
-    await clearCurrentFocusForAllocation(strapi, Number(existing.id));
 
     ctx.body = {
       data: sanitizeAllocation(updated),

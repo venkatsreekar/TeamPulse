@@ -253,31 +253,3 @@ export function assertCanManageProject(actorMembership: any, project: any) {
     throw new ForbiddenError('You do not have authority to modify a project you do not manage');
   }
 }
-
-export async function assertCanManageResource(
-  strapi: any,
-  companyId: number,
-  actorMembership: any,
-  resourceMembershipId: number
-) {
-  if (isPrimaryOwnerMembership(actorMembership?.membershipType)) return;
-  if (!isManagerPortalMembership(actorMembership?.membershipType)) {
-    throw new ForbiddenError('Only Primary Owner or Manager can manage resources');
-  }
-
-  const companyTeams = await strapi.db.query('api::team.team').findMany({
-    where: { company: { id: companyId } },
-    populate: { managers: true, members: true },
-  });
-
-  const managesResource = (companyTeams as any[]).some((team) => {
-    const isManager = hasManagerAuthority(actorMembership, team);
-    if (!isManager) return false;
-    const members = Array.isArray(team.members) ? team.members : [];
-    return members.some((m: any) => Number(m?.id) === Number(resourceMembershipId));
-  });
-
-  if (!managesResource) {
-    throw new ForbiddenError('You can only allocate resources belonging to teams you manage');
-  }
-}

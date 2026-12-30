@@ -14,14 +14,8 @@ import { unwrapBodyData } from '../../utils/validation';
 const { ForbiddenError, UnauthorizedError, ValidationError } = errors;
 
 export default (plugin: any) => {
-  // 1. Add inverse 1-to-1 relations on User
+  // 1. Add inverse 1-to-1 relation on User
   if (plugin?.contentTypes?.user?.schema?.attributes) {
-    plugin.contentTypes.user.schema.attributes.teamProfile = {
-      type: 'relation',
-      relation: 'oneToOne',
-      target: 'api::team-profile.team-profile',
-      mappedBy: 'user',
-    };
     plugin.contentTypes.user.schema.attributes.companyMembership = {
       type: 'relation',
       relation: 'oneToOne',

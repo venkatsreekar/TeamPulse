@@ -59,11 +59,6 @@
       "type": "text",
       "required": false
     },
-    "allocationPercent": {
-      "type": "integer",
-      "required": false,
-      "private": true
-    },
     "createdByMembership": {
       "type": "relation",
       "relation": "manyToOne",
