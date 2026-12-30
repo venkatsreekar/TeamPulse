@@ -1,15 +1,6 @@
 import { errors } from '@strapi/utils';
-import {
-  addCalendarDays,
-  computeTaskScheduleState,
-  countTasksByStatus,
-  formatDependencyLite,
-  formatTaskLite,
-  isOverdueTask,
-  TASK_SCHEDULE_STATE_LABELS,
-} from '../../../utils/dashboard-helpers';
+import { addCalendarDays } from '../../../utils/dashboard-helpers';
 import { getAsiaKolkataDateString } from '../../../utils/date';
-import { pruneStaleFocusOnRead } from '../../../utils/dependency-rules';
 import { isUniqueConstraintError, throwConflict } from '../../../utils/errors';
 import {
   assertCanManageProject,
@@ -174,16 +165,7 @@ export default {
       orderBy: { createdAt: 'desc' },
     });
 
-    const scopedRows =
-      actorMembership.membershipType === 'MANAGER'
-        ? (rows as any[]).filter(
-            (p) =>
-              Array.isArray(p.managers) &&
-              p.managers.some((m: any) => Number(m.id) === Number(actorMembership.id))
-          )
-        : rows;
-
-    const filtered = scopedRows
+    const filtered = (rows as any[])
       .map(sanitizeProject)
       .filter((p: any): p is NonNullable<typeof p> => Boolean(p))
       .filter((p: any) => {
@@ -231,20 +213,6 @@ export default {
 
     if (!project) {
       throw new NotFoundError('Project not found');
-    }
-
-    if (actorMembership.membershipType === 'MANAGER') {
-      const isAssignedManager =
-        Array.isArray(project.managers) &&
-        project.managers.some((m: any) => Number(m.id) === Number(actorMembership.id));
-      if (!isAssignedManager) {
-        ctx.status = 403;
-        ctx.body = {
-          data: null,
-          error: { status: 403, name: 'ForbiddenError', message: 'You can only view projects you manage', details: {} },
-        };
-        return;
-      }
     }
 
     if (!isManagerPortalMembership(actorMembership.membershipType)) {
@@ -507,7 +475,6 @@ export default {
 
   async tracking(ctx: any) {
     const company = ctx.state.company;
-    const actorMembership = ctx.state.membership;
     const documentId = String(ctx.params.documentId || '').trim();
     const todayKolkata = getAsiaKolkataDateString(new Date());
 
@@ -525,26 +492,7 @@ export default {
       throw new NotFoundError('Project not found');
     }
 
-    if (actorMembership.membershipType === 'MANAGER') {
-      const isAssignedManager =
-        Array.isArray(project.managers) &&
-        project.managers.some((m: any) => Number(m.id) === Number(actorMembership.id));
-      if (!isAssignedManager) {
-        ctx.status = 403;
-        ctx.body = {
-          data: null,
-          error: { status: 403, name: 'ForbiddenError', message: 'You can only view projects you manage', details: {} },
-        };
-        return;
-      }
-    }
-
-    const [tasks, allocations, rawAssignments, dependencies, todayDailyLogs, taskIssues] = await Promise.all([
-      strapi.db.query('api::project-task.project-task').findMany({
-        where: { company: { id: company.id }, project: { id: project.id } },
-        populate: { team: true },
-        orderBy: [{ updatedAt: 'desc' }],
-      }),
+    const [allocations, todayDailyLogs, recentDailyLogs, projectIssues] = await Promise.all([
       strapi.db.query(ALLOCATION_UID).findMany({
         where: { company: { id: company.id }, project: { id: project.id } },
         populate: {
@@ -552,24 +500,14 @@ export default {
         },
         orderBy: [{ plannedStartDate: 'asc' }],
       }),
-      strapi.db.query('api::task-assignment.task-assignment').findMany({
+      strapi.db.query('api::daily-log.daily-log').findMany({
         where: {
           company: { id: company.id },
-          status: 'ACTIVE',
+          updateDate: todayKolkata,
+          $or: [{ project: { id: project.id } }, { project: null }],
         },
         populate: {
-          task: { populate: { project: true } },
           resourceMembership: { populate: { user: true } },
-          projectAllocation: true,
-        },
-        orderBy: [{ updatedAt: 'desc' }],
-      }),
-      strapi.db.query('api::dependency.dependency').findMany({
-        where: { company: { id: company.id }, project: { id: project.id } },
-        populate: {
-          project: true,
-          dependentTask: true,
-          predecessorTask: true,
         },
         orderBy: [{ updatedAt: 'desc' }],
       }),
@@ -577,54 +515,31 @@ export default {
         where: {
           company: { id: company.id },
           project: { id: project.id },
-          updateDate: todayKolkata,
         },
         populate: {
           resourceMembership: { populate: { user: true } },
-          relatedAssignments: {
-            populate: { task: true },
-          },
-          relatedDependencies: {
-            populate: {
-              dependentTask: true,
-              predecessorTask: true,
-            },
-          },
         },
-        orderBy: [{ updatedAt: 'desc' }],
+        orderBy: [{ updateDate: 'desc' }, { updatedAt: 'desc' }],
+        limit: 15,
       }),
-      strapi.db.query('api::task-issue.task-issue').findMany({
+      strapi.db.query('api::project-issue.project-issue').findMany({
         where: { company: { id: company.id }, project: { id: project.id } },
         populate: {
-          task: true,
           reportedByMembership: { populate: { user: true } },
           assignedToMembership: { populate: { user: true } },
           resolvedByMembership: { populate: { user: true } },
-          comments: true,
+          comments: {
+            populate: {
+              authorMembership: { populate: { user: true } },
+            },
+            orderBy: [{ createdAt: 'desc' }],
+          },
         },
         orderBy: [{ updatedAt: 'desc' }],
       }),
     ]);
 
-    const projectAssignments = (rawAssignments as any[]).filter(
-      (a) => Number(a.task?.project?.id) === Number(project.id)
-    );
-    await pruneStaleFocusOnRead(strapi, projectAssignments);
-    const assignments = projectAssignments;
-
-    // 1. Task summary & count-based completion + deadline states (no percentages)
-    const countsByStatus = countTasksByStatus(tasks as any[]);
-    const eligibleTasks = (tasks as any[]).filter((t) => t.status !== 'CANCELLED');
-    const scheduleStates = (tasks as any[]).map((t) => computeTaskScheduleState(t, todayKolkata));
-    const completedOnTimeCount = scheduleStates.filter((s) => s === 'COMPLETED_ON_TIME').length;
-    const completedLateCount = scheduleStates.filter((s) => s === 'COMPLETED_LATE').length;
-    const completedDateUnavailableCount = scheduleStates.filter(
-      (s) => s === 'COMPLETED_DATE_UNAVAILABLE'
-    ).length;
-    const dueSoonTasksCount = scheduleStates.filter((s) => s === 'DUE_SOON').length;
-    const overdueTasksCount = (tasks as any[]).filter((t) => isOverdueTask(t, todayKolkata)).length;
-
-    // 2. Schedule / timeline health indicator
+    // 1. Schedule / timeline health indicator (no percentages)
     let scheduleHealth:
       | 'NOT_STARTED'
       | 'ON_SCHEDULE'
@@ -649,66 +564,12 @@ export default {
     } else if (
       project.status === 'PLANNING' &&
       (!project.plannedStartDate || String(project.plannedStartDate).slice(0, 10) > todayKolkata) &&
-      !project.actualStartDate &&
-      countsByStatus.IN_PROGRESS === 0 &&
-      countsByStatus.COMPLETED === 0
+      !project.actualStartDate
     ) {
       scheduleHealth = 'NOT_STARTED';
     }
 
-    // 3. Map active assignments & Current Focus by resourceMembership.documentId
-    const focusByResource = new Map<string, any>();
-    const otherTasksByResource = new Map<string, any[]>();
-    const activeResourcesByTask = new Map<string, Array<{ documentId: string; displayName: string }>>();
-
-    for (const a of assignments as any[]) {
-      const resDocId = a.resourceMembership?.documentId;
-      if (!resDocId) continue;
-      if (a.status !== 'ACTIVE' || !a.task) continue;
-
-      if (a.resourceMembership?.status === 'ACTIVE' && a.task.documentId) {
-        const list = activeResourcesByTask.get(a.task.documentId) ?? [];
-        if (!list.some((r) => r.documentId === resDocId)) {
-          list.push({
-            documentId: resDocId,
-            displayName: String(a.resourceMembership.displayName ?? ''),
-          });
-          activeResourcesByTask.set(a.task.documentId, list);
-        }
-      }
-
-      const isValidFocus =
-        Boolean(a.isCurrentFocus) &&
-        a.resourceMembership?.status === 'ACTIVE' &&
-        a.task.status === 'IN_PROGRESS' &&
-        a.projectAllocation?.status === 'ACTIVE' &&
-        String(a.projectAllocation?.plannedStartDate ?? '') <= todayKolkata &&
-        String(a.projectAllocation?.plannedEndDate ?? '') >= todayKolkata;
-
-      const taskState = computeTaskScheduleState(a.task, todayKolkata);
-      const taskShape = {
-        assignmentDocumentId: a.documentId,
-        taskDocumentId: a.task.documentId,
-        title: a.task.title,
-        status: a.task.status,
-        priority: a.task.priority,
-        plannedDueDate: a.task.plannedDueDate ?? null,
-        actualCompletedAt: a.task.actualCompletedAt ?? null,
-        scheduleState: taskState,
-        scheduleStateLabel: TASK_SCHEDULE_STATE_LABELS[taskState],
-        updatedAt: a.task.updatedAt ?? a.updatedAt ?? null,
-      };
-
-      if (isValidFocus && !focusByResource.has(resDocId)) {
-        focusByResource.set(resDocId, taskShape);
-      } else {
-        const arr = otherTasksByResource.get(resDocId) ?? [];
-        arr.push(taskShape);
-        otherTasksByResource.set(resDocId, arr);
-      }
-    }
-
-    // 4. Map today's project-specific Daily Updates by resourceMembership.documentId
+    // 2. Map today's project-specific Daily Updates by resourceMembership.documentId
     const dailyUpdateByResource = new Map<string, any>();
     const formattedTodayUpdates: any[] = [];
     for (const log of todayDailyLogs as any[]) {
@@ -720,42 +581,31 @@ export default {
         completedWork: log.completedWork ?? '',
         plannedWork: log.plannedWork ?? '',
         additionalNotes: log.additionalNotes ?? null,
+        issuesOrAssistanceNeeded: log.issuesOrAssistanceNeeded ?? null,
         submittedAt: log.submittedAt ?? null,
         updatedAt: log.updatedAt ?? null,
         resourceMembership: log.resourceMembership
           ? sanitizeCompanyMembership(log.resourceMembership)
           : null,
-        relatedAssignments: Array.isArray(log.relatedAssignments)
-          ? log.relatedAssignments.map((ra: any) => ({
-              documentId: ra.documentId,
-              taskDocumentId: ra.task?.documentId ?? null,
-              taskTitle: ra.task?.title ?? 'Task',
-              taskStatus: ra.task?.status ?? null,
-            }))
-          : [],
-        relatedDependencies: Array.isArray(log.relatedDependencies)
-          ? log.relatedDependencies.map((rd: any) => ({
-              documentId: rd.documentId,
-              category: rd.category,
-              relationshipType: rd.relationshipType ?? null,
-              status: rd.status,
-              dependentTaskTitle: rd.dependentTask?.title ?? null,
-              predecessorTaskTitle: rd.predecessorTask?.title ?? null,
-              externalTitle: rd.externalTitle ?? null,
-            }))
-          : [],
       };
-      formattedTodayUpdates.push(formatted);
-      if (resDocId && !dailyUpdateByResource.has(resDocId)) {
-        dailyUpdateByResource.set(resDocId, formatted);
+      if (log.project?.id === project.id) {
+        formattedTodayUpdates.push(formatted);
+      }
+      if (resDocId) {
+        const existing = dailyUpdateByResource.get(resDocId);
+        if (!existing || log.project?.id === project.id) {
+          dailyUpdateByResource.set(resDocId, formatted);
+        }
       }
     }
 
-    // 5. Partition allocations into Active Working Today, Planned, On Hold, and Historical/Inactive
+    // 3. Partition allocations into Active, Planned, On Hold, and Historical
     const activeResources: any[] = [];
     const plannedAllocations: any[] = [];
     const onHoldAllocations: any[] = [];
     const historicalAllocations: any[] = [];
+    const resourceUpdateStatuses: any[] = [];
+    const seenResourceUpdateStatuses = new Set<string>();
 
     for (const alloc of allocations as any[]) {
       const res = alloc.resourceMembership;
@@ -777,16 +627,25 @@ export default {
 
       const resourceInfo = res ? sanitizeCompanyMembership(res) : null;
 
+      if (
+        isResourceActive &&
+        !['CANCELLED', 'COMPLETED'].includes(String(alloc.status)) &&
+        resDocId &&
+        !seenResourceUpdateStatuses.has(resDocId)
+      ) {
+        seenResourceUpdateStatuses.add(resDocId);
+        resourceUpdateStatuses.push({
+          resourceMembership: resourceInfo,
+          allocationStatus: alloc.status,
+          todayDailyUpdate: resDocId ? dailyUpdateByResource.get(resDocId) ?? null : null,
+        });
+      }
+
       if (isResourceActive && alloc.status === 'ACTIVE' && coversToday) {
-        const currentFocus = resDocId ? focusByResource.get(resDocId) ?? null : null;
-        const otherAssignedTasks = resDocId ? otherTasksByResource.get(resDocId) ?? [] : [];
-        const todayDailyUpdate = resDocId ? dailyUpdateByResource.get(resDocId) ?? null : null;
         activeResources.push({
           resource: resourceInfo,
           allocation: allocationInfo,
-          currentFocus,
-          otherAssignedTasks,
-          todayDailyUpdate,
+          todayDailyUpdate: resDocId ? dailyUpdateByResource.get(resDocId) ?? null : null,
         });
       } else if (
         isResourceActive &&
@@ -809,47 +668,91 @@ export default {
       }
     }
 
-    // 6. Format dependencies with affected Resources
-    const formattedDeps = (dependencies as any[]).map((d) => ({
-      ...formatDependencyLite(d),
-      affectedResources: d.dependentTask?.documentId
-        ? activeResourcesByTask.get(d.dependentTask.documentId) ?? []
-        : [],
-    }));
-    const unresolvedDependenciesCount = formattedDeps.filter((d) => d.status !== 'COMPLETED').length;
-    const criticalDependenciesCount = formattedDeps.filter((d) => d.status === 'CRITICAL').length;
-    const delayedDependenciesCount = formattedDeps.filter((d) => d.status === 'DELAYED').length;
+    // 4. Format Project Issues and build real activity stream
+    const activity: Array<{
+      id: string;
+      type: 'DAILY_UPDATE' | 'ISSUE_REPORTED' | 'ISSUE_COMMENT' | 'ISSUE_RESOLVED';
+      timestamp: string;
+      actorName: string;
+      summary: string;
+      href: string;
+    }> = [];
 
-    const formattedIssues = (taskIssues as any[]).map((iss) => ({
-      documentId: iss.documentId,
-      title: String(iss.title ?? ''),
-      description: String(iss.description ?? ''),
-      category: String(iss.category ?? 'TECHNICAL'),
-      severity: String(iss.severity ?? 'MEDIUM'),
-      status: String(iss.status ?? 'OPEN'),
-      resolutionSummary: iss.resolutionSummary ?? null,
-      acknowledgedAt: iss.acknowledgedAt ?? null,
-      resolvedAt: iss.resolvedAt ?? null,
-      task: iss.task
-        ? {
-            documentId: iss.task.documentId,
-            title: iss.task.title,
-            status: iss.task.status,
-          }
-        : null,
-      reportedBy: iss.reportedByMembership
-        ? sanitizeCompanyMembership(iss.reportedByMembership)
-        : null,
-      assignedTo: iss.assignedToMembership
-        ? sanitizeCompanyMembership(iss.assignedToMembership)
-        : null,
-      resolvedBy: iss.resolvedByMembership
-        ? sanitizeCompanyMembership(iss.resolvedByMembership)
-        : null,
-      commentsCount: Array.isArray(iss.comments) ? iss.comments.length : 0,
-      createdAt: iss.createdAt ?? null,
-      updatedAt: iss.updatedAt ?? null,
-    }));
+    for (const log of recentDailyLogs as any[]) {
+      activity.push({
+        id: `log-${log.documentId}`,
+        type: 'DAILY_UPDATE',
+        timestamp: String(log.submittedAt || log.updatedAt || log.createdAt || ''),
+        actorName: String(log.resourceMembership?.displayName ?? 'Resource'),
+        summary: `${log.status === 'SUBMITTED' ? 'Submitted' : 'Saved draft'} daily update for ${log.updateDate}`,
+        href: `/manager/daily-updates/${log.documentId}`,
+      });
+    }
+
+    const formattedIssues = (projectIssues as any[]).map((iss) => {
+      const comments = Array.isArray(iss.comments) ? iss.comments : [];
+      const latestComment = comments[0] ?? null;
+
+      activity.push({
+        id: `iss-${iss.documentId}`,
+        type: 'ISSUE_REPORTED',
+        timestamp: String(iss.createdAt || ''),
+        actorName: String(iss.reportedByMembership?.displayName ?? 'Resource'),
+        summary: `Reported issue: ${iss.title}`,
+        href: `/manager/issues/${iss.documentId}`,
+      });
+
+      if (iss.resolvedAt) {
+        activity.push({
+          id: `iss-res-${iss.documentId}`,
+          type: 'ISSUE_RESOLVED',
+          timestamp: String(iss.resolvedAt),
+          actorName: String(iss.resolvedByMembership?.displayName ?? 'Manager'),
+          summary: `Resolved issue: ${iss.title}`,
+          href: `/manager/issues/${iss.documentId}`,
+        });
+      }
+
+      for (const c of comments.slice(0, 5)) {
+        if (c.isStatusEvent) continue;
+        activity.push({
+          id: `iss-c-${c.documentId}`,
+          type: 'ISSUE_COMMENT',
+          timestamp: String(c.createdAt || ''),
+          actorName: String(c.authorMembership?.displayName ?? 'Member'),
+          summary: `Commented on "${iss.title}"`,
+          href: `/manager/issues/${iss.documentId}`,
+        });
+      }
+
+      return {
+        documentId: iss.documentId,
+        title: String(iss.title ?? ''),
+        description: String(iss.description ?? ''),
+        category: String(iss.category ?? 'OTHER'),
+        severity: String(iss.severity ?? 'MEDIUM'),
+        status: String(iss.status ?? 'OPEN'),
+        resolutionSummary: iss.resolutionSummary ?? null,
+        acknowledgedAt: iss.acknowledgedAt ?? null,
+        resolvedAt: iss.resolvedAt ?? null,
+        reportedBy: iss.reportedByMembership
+          ? sanitizeCompanyMembership(iss.reportedByMembership)
+          : null,
+        assignedTo: iss.assignedToMembership
+          ? sanitizeCompanyMembership(iss.assignedToMembership)
+          : null,
+        resolvedBy: iss.resolvedByMembership
+          ? sanitizeCompanyMembership(iss.resolvedByMembership)
+          : null,
+        commentsCount: comments.length,
+        latestCommentAt: latestComment?.createdAt ?? null,
+        createdAt: iss.createdAt ?? null,
+        updatedAt: iss.updatedAt ?? null,
+      };
+    });
+
+    activity.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+
     const openIssuesCount = formattedIssues.filter(
       (i) => i.status === 'OPEN' || i.status === 'ACKNOWLEDGED' || i.status === 'IN_PROGRESS'
     ).length;
@@ -859,35 +762,23 @@ export default {
         asOfDate: todayKolkata,
         project: sanitizeProject(project),
         scheduleHealth,
-        taskSummary: {
-          totalTasks: tasks.length,
-          eligibleTasksCount: eligibleTasks.length,
-          countsByStatus,
-          pendingTasksCount: countsByStatus.TODO,
-          inProgressTasksCount: countsByStatus.IN_PROGRESS,
-          blockedTasksCount: countsByStatus.BLOCKED,
-          inReviewTasksCount: countsByStatus.IN_REVIEW,
-          completedTasksCount: countsByStatus.COMPLETED,
-          cancelledTasksCount: countsByStatus.CANCELLED,
-          completedOnTimeCount,
-          completedLateCount,
-          completedDateUnavailableCount,
-          dueSoonTasksCount,
-          overdueTasksCount,
-        },
-        tasks: (tasks as any[]).map((t) => formatTaskLite(t, todayKolkata)),
         activeResources,
         plannedAllocations,
         onHoldAllocations,
         historicalAllocations,
+        resourceUpdateStatuses,
         todayDailyUpdates: formattedTodayUpdates,
-        dependencySummary: {
-          totalDependencies: formattedDeps.length,
-          unresolvedCount: unresolvedDependenciesCount,
-          criticalCount: criticalDependenciesCount,
-          delayedCount: delayedDependenciesCount,
-        },
-        dependencies: formattedDeps,
+        recentDailyUpdates: (recentDailyLogs as any[]).map((log) => ({
+          documentId: log.documentId,
+          updateDate: log.updateDate,
+          status: log.status,
+          completedWork: log.completedWork ?? '',
+          plannedWork: log.plannedWork ?? '',
+          updatedAt: log.updatedAt ?? null,
+          resourceMembership: log.resourceMembership
+            ? sanitizeCompanyMembership(log.resourceMembership)
+            : null,
+        })),
         issueSummary: {
           totalIssues: formattedIssues.length,
           unresolvedCount: openIssuesCount,
@@ -903,7 +794,8 @@ export default {
               i.status !== 'CLOSED'
           ).length,
         },
-        taskIssues: formattedIssues,
+        projectIssues: formattedIssues,
+        recentActivity: activity.slice(0, 20),
       },
     };
   },

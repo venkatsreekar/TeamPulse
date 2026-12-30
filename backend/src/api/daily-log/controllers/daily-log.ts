@@ -21,8 +21,6 @@ const { ForbiddenError, NotFoundError, ValidationError } = errors;
 const DAILY_LOG_UID = 'api::daily-log.daily-log';
 const PROJECT_UID = 'api::project.project';
 const ALLOCATION_UID = 'api::project-allocation.project-allocation';
-const ASSIGNMENT_UID = 'api::task-assignment.task-assignment';
-const DEPENDENCY_UID = 'api::dependency.dependency';
 const MEMBERSHIP_UID = 'api::company-membership.company-membership';
 
 const DAILY_LOG_STATUSES = ['DRAFT', 'SUBMITTED'] as const;
@@ -33,20 +31,6 @@ const DAILY_LOG_POPULATE = {
     populate: { user: true },
   },
   project: true,
-  relatedAssignments: {
-    populate: {
-      task: {
-        populate: { project: true },
-      },
-    },
-  },
-  relatedDependencies: {
-    populate: {
-      project: true,
-      dependentTask: true,
-      predecessorTask: true,
-    },
-  },
 } as const;
 
 function sanitizeDailyLog(entry: any) {
@@ -58,6 +42,7 @@ function sanitizeDailyLog(entry: any) {
     completedWork: entry.completedWork ?? '',
     plannedWork: entry.plannedWork ?? '',
     additionalNotes: entry.additionalNotes ?? null,
+    issuesOrAssistanceNeeded: entry.issuesOrAssistanceNeeded ?? null,
     status: entry.status ?? 'DRAFT',
     submittedAt: entry.submittedAt ?? null,
     isGeneral: !entry.project,
@@ -73,58 +58,6 @@ function sanitizeDailyLog(entry: any) {
           status: entry.project.status,
         }
       : null,
-    relatedAssignments: Array.isArray(entry.relatedAssignments)
-      ? entry.relatedAssignments.map((a: any) => ({
-          documentId: a.documentId,
-          status: a.status,
-          isCurrentFocus: Boolean(a.isCurrentFocus),
-          task: a.task
-            ? {
-                documentId: a.task.documentId,
-                title: a.task.title,
-                status: a.task.status,
-                project: a.task.project
-                  ? {
-                      documentId: a.task.project.documentId,
-                      name: a.task.project.name,
-                      projectKey: a.task.project.projectKey,
-                    }
-                  : null,
-              }
-            : null,
-        }))
-      : [],
-    relatedDependencies: Array.isArray(entry.relatedDependencies)
-      ? entry.relatedDependencies.map((d: any) => ({
-          documentId: d.documentId,
-          category: d.category,
-          relationshipType: d.relationshipType ?? null,
-          status: d.status,
-          externalTitle: d.externalTitle ?? null,
-          description: d.description ?? null,
-          project: d.project
-            ? {
-                documentId: d.project.documentId,
-                name: d.project.name,
-                projectKey: d.project.projectKey,
-              }
-            : null,
-          dependentTask: d.dependentTask
-            ? {
-                documentId: d.dependentTask.documentId,
-                title: d.dependentTask.title,
-                status: d.dependentTask.status,
-              }
-            : null,
-          predecessorTask: d.predecessorTask
-            ? {
-                documentId: d.predecessorTask.documentId,
-                title: d.predecessorTask.title,
-                status: d.predecessorTask.status,
-              }
-            : null,
-        }))
-      : [],
     createdAt: entry.createdAt ?? null,
     updatedAt: entry.updatedAt ?? null,
   };
@@ -190,132 +123,6 @@ async function resolveAndValidateProjectForUpdate(
   return project;
 }
 
-async function resolveAndValidateAssignments(
-  strapi: any,
-  companyId: number,
-  resourceMembershipId: number,
-  rawIds: unknown,
-  projectId: number | null
-): Promise<number[]> {
-  if (rawIds === undefined || rawIds === null) return [];
-  if (!Array.isArray(rawIds)) {
-    throw new ValidationError('relatedAssignmentDocumentIds must be an array');
-  }
-
-  const uniqueDocIds = Array.from(
-    new Set(
-      rawIds
-        .map((item) => (typeof item === 'string' ? item.trim() : ''))
-        .filter((item) => item.length > 0)
-    )
-  );
-
-  if (uniqueDocIds.length === 0) return [];
-
-  const assignments = await strapi.db.query(ASSIGNMENT_UID).findMany({
-    where: {
-      documentId: { $in: uniqueDocIds },
-      company: { id: companyId },
-      resourceMembership: { id: resourceMembershipId },
-    },
-    populate: {
-      task: {
-        populate: { project: true },
-      },
-    },
-  });
-
-  if (assignments.length !== uniqueDocIds.length) {
-    throw new ValidationError(
-      'One or more related task assignments were not found or do not belong to your active resource membership'
-    );
-  }
-
-  if (projectId !== null) {
-    for (const assignment of assignments) {
-      if (assignment.task?.project?.id !== projectId) {
-        throw new ValidationError(
-          'Related task assignments for a project-specific daily update must belong to the selected project'
-        );
-      }
-    }
-  }
-
-  return assignments.map((a: any) => a.id);
-}
-
-async function resolveAndValidateDependencies(
-  strapi: any,
-  companyId: number,
-  rawIds: unknown,
-  projectId: number | null
-): Promise<number[]> {
-  if (rawIds === undefined || rawIds === null) return [];
-  if (!Array.isArray(rawIds)) {
-    throw new ValidationError('relatedDependencyDocumentIds must be an array');
-  }
-
-  const uniqueDocIds = Array.from(
-    new Set(
-      rawIds
-        .map((item) => (typeof item === 'string' ? item.trim() : ''))
-        .filter((item) => item.length > 0)
-    )
-  );
-
-  if (uniqueDocIds.length === 0) return [];
-
-  const dependencies = await strapi.db.query(DEPENDENCY_UID).findMany({
-    where: {
-      documentId: { $in: uniqueDocIds },
-      company: { id: companyId },
-    },
-    populate: {
-      project: true,
-    },
-  });
-
-  if (dependencies.length !== uniqueDocIds.length) {
-    throw new ValidationError(
-      'One or more related dependencies were not found in your company'
-    );
-  }
-
-  if (projectId !== null) {
-    for (const dep of dependencies) {
-      if (dep.project?.id !== projectId) {
-        throw new ValidationError(
-          'Related dependencies for a project-specific daily update must belong to the selected project'
-        );
-      }
-    }
-  }
-
-  return dependencies.map((d: any) => d.id);
-}
-
-async function getManagerTeamMemberIds(
-  strapi: any,
-  companyId: number,
-  managerMembershipId: number
-): Promise<number[]> {
-  const teams = await strapi.db.query('api::team.team').findMany({
-    where: {
-      company: { id: companyId },
-      managers: { id: managerMembershipId },
-    },
-    populate: { members: true },
-  });
-  const ids = new Set<number>();
-  for (const t of teams as any[]) {
-    if (!Array.isArray(t.members)) continue;
-    for (const m of t.members) {
-      if (m?.id) ids.add(Number(m.id));
-    }
-  }
-  return Array.from(ids);
-}
-
 export default {
   async find(ctx: any) {
     const company = ctx.state.company;
@@ -327,21 +134,6 @@ export default {
     };
 
     if (isManagerPortalMembership(actorMembership.membershipType)) {
-      const allowedTeamMemberIds =
-        actorMembership.membershipType === 'MANAGER'
-          ? await getManagerTeamMemberIds(strapi, company.id, actorMembership.id)
-          : null;
-
-      if (allowedTeamMemberIds !== null && allowedTeamMemberIds.length === 0) {
-        return {
-          data: [],
-          meta: {
-            pagination: { page, pageSize, pageCount: 0, total: 0 },
-            todayKolkata: getAsiaKolkataDateString(),
-          },
-        };
-      }
-
       const resourceFilter =
         typeof ctx.query?.resource === 'string' ? ctx.query.resource.trim() : '';
       if (resourceFilter) {
@@ -351,10 +143,7 @@ export default {
             company: { id: company.id },
           },
         });
-        if (
-          !targetMembership ||
-          (allowedTeamMemberIds !== null && !allowedTeamMemberIds.includes(Number(targetMembership.id)))
-        ) {
+        if (!targetMembership) {
           return {
             data: [],
             meta: {
@@ -364,8 +153,6 @@ export default {
           };
         }
         where.resourceMembership = { id: targetMembership.id };
-      } else if (allowedTeamMemberIds !== null) {
-        where.resourceMembership = { id: { $in: allowedTeamMemberIds } };
       }
     } else {
       // Resource portal: strictly scoped to own updates
@@ -392,12 +179,55 @@ export default {
           },
         };
       }
-      where.project = { id: project.id };
+      const projectAllocations = await strapi.db.query(ALLOCATION_UID).findMany({
+        where: {
+          company: { id: company.id },
+          project: { id: project.id },
+          status: { $in: ['ACTIVE', 'PLANNED', 'ON_HOLD'] },
+        },
+        populate: { resourceMembership: true },
+      });
+      const projectResourceIds = Array.from(
+        new Set(
+          (projectAllocations as any[])
+            .map((allocation) => allocation.resourceMembership?.id)
+            .filter((id): id is number => typeof id === 'number')
+        )
+      );
+
+      if (projectResourceIds.length === 0) {
+        return {
+          data: [],
+          meta: {
+            pagination: { page, pageSize, pageCount: 0, total: 0 },
+            todayKolkata: getAsiaKolkataDateString(),
+          },
+        };
+      }
+
+      const resourceScope = where.resourceMembership?.id;
+      const scopedResourceIds = resourceScope
+        ? projectResourceIds.filter((id) => Number(id) === Number(resourceScope))
+        : projectResourceIds;
+      if (scopedResourceIds.length === 0) {
+        return {
+          data: [],
+          meta: {
+            pagination: { page, pageSize, pageCount: 0, total: 0 },
+            todayKolkata: getAsiaKolkataDateString(),
+          },
+        };
+      }
+
+      where.resourceMembership = { id: { $in: scopedResourceIds } };
+      where.$or = [{ project: { id: project.id } }, { project: null }];
     }
 
     const statusFilter =
       typeof ctx.query?.status === 'string' ? ctx.query.status.trim().toUpperCase() : '';
-    if (statusFilter) {
+    if (isManagerPortalMembership(actorMembership.membershipType)) {
+      where.status = 'SUBMITTED';
+    } else if (statusFilter) {
       validateEnum(statusFilter, DAILY_LOG_STATUSES, 'status');
       where.status = statusFilter;
     }
@@ -409,11 +239,36 @@ export default {
       where.updateDate = updateDateFilter;
     }
 
+    const search = typeof ctx.query?.search === 'string' ? ctx.query.search.trim() : '';
+    if (search) {
+      where.$or = [
+        { completedWork: { $containsi: search } },
+        { plannedWork: { $containsi: search } },
+        { additionalNotes: { $containsi: search } },
+        { issuesOrAssistanceNeeded: { $containsi: search } },
+        { resourceMembership: { displayName: { $containsi: search } } },
+        { project: { name: { $containsi: search } } },
+        { project: { projectKey: { $containsi: search } } },
+      ];
+    }
+
+    const sortDirRaw = typeof ctx.query?.sortDir === 'string' ? ctx.query.sortDir.trim().toLowerCase() : 'desc';
+    const sortDir = sortDirRaw === 'asc' ? 'asc' : 'desc';
+    const sortByRaw = typeof ctx.query?.sortBy === 'string' ? ctx.query.sortBy.trim() : 'updateDate';
+    const orderBy: Array<Record<string, 'asc' | 'desc'>> =
+      sortByRaw === 'status'
+        ? [{ status: sortDir }, { updateDate: 'desc' }]
+        : sortByRaw === 'submittedAt'
+          ? [{ submittedAt: sortDir }, { updateDate: 'desc' }]
+          : sortByRaw === 'createdAt'
+            ? [{ createdAt: sortDir }]
+            : [{ updateDate: sortDir }, { updatedAt: sortDir }];
+
     const [entries, total] = await Promise.all([
       strapi.db.query(DAILY_LOG_UID).findMany({
         where,
         populate: DAILY_LOG_POPULATE,
-        orderBy: [{ updateDate: 'desc' }, { updatedAt: 'desc' }],
+        orderBy,
         offset: (page - 1) * pageSize,
         limit: pageSize,
       }),
@@ -462,29 +317,144 @@ export default {
       throw new ForbiddenError('You can only view your own daily updates');
     }
 
-    if (actorMembership.membershipType === 'MANAGER') {
-      const allowedTeamMemberIds = await getManagerTeamMemberIds(
-        strapi,
-        company.id,
-        actorMembership.id
-      );
-      if (!allowedTeamMemberIds.includes(Number(entry.resourceMembership?.id))) {
-        ctx.status = 403;
+    return {
+      data: sanitizeDailyLog(entry),
+    };
+  },
+
+  async missing(ctx: any) {
+    const company = ctx.state.company;
+    const todayKolkata = getAsiaKolkataDateString();
+    const rawDate =
+      typeof ctx.query?.updateDate === 'string' && ctx.query.updateDate.trim()
+        ? ctx.query.updateDate.trim()
+        : todayKolkata;
+    const updateDate = assertValidUpdateDate(rawDate);
+
+    const projectFilter =
+      typeof ctx.query?.project === 'string' ? ctx.query.project.trim() : '';
+    let filteredProjectId: number | null = null;
+    if (projectFilter) {
+      const targetProject = await strapi.db.query(PROJECT_UID).findOne({
+        where: { documentId: projectFilter, company: { id: company.id } },
+      });
+      if (!targetProject) {
         ctx.body = {
-          data: null,
-          error: {
-            status: 403,
-            name: 'ForbiddenError',
-            message: 'You can only view daily updates from your team members',
-            details: {},
-          },
+          data: [],
+          meta: { updateDate, todayKolkata, expectedCount: 0, submittedCount: 0, missingCount: 0 },
         };
         return;
       }
+      filteredProjectId = Number(targetProject.id);
     }
 
-    return {
-      data: sanitizeDailyLog(entry),
+    const allocWhere: Record<string, any> = {
+      company: { id: company.id },
+      status: 'ACTIVE',
+    };
+    if (filteredProjectId !== null) {
+      allocWhere.project = { id: filteredProjectId };
+    }
+
+    const [allocations, logs] = await Promise.all([
+      strapi.db.query(ALLOCATION_UID).findMany({
+        where: allocWhere,
+        populate: {
+          resourceMembership: { populate: { user: true } },
+          project: true,
+        },
+        orderBy: [{ plannedStartDate: 'asc' }],
+      }),
+      strapi.db.query(DAILY_LOG_UID).findMany({
+        where: {
+          company: { id: company.id },
+          updateDate,
+        },
+        populate: {
+          resourceMembership: true,
+          project: true,
+        },
+      }),
+    ]);
+
+    const logByPair = new Map<string, any>();
+    const submittedGeneralByResource = new Set<number>();
+    const draftGeneralByResource = new Set<number>();
+    for (const log of logs as any[]) {
+      if (!log.resourceMembership) continue;
+      const resourceId = Number(log.resourceMembership.id);
+      if (!log.project) {
+        if (log.status === 'SUBMITTED') submittedGeneralByResource.add(resourceId);
+        if (log.status === 'DRAFT') draftGeneralByResource.add(resourceId);
+        continue;
+      }
+      if (filteredProjectId !== null && Number(log.project.id) !== filteredProjectId) continue;
+      const key = `${resourceId}:${log.project.id}`;
+      logByPair.set(key, log);
+    }
+
+    const seenPairs = new Set<string>();
+    const missingItems: any[] = [];
+    let expectedCount = 0;
+    let submittedCount = 0;
+
+    for (const alloc of allocations as any[]) {
+      const res = alloc.resourceMembership;
+      const proj = alloc.project;
+      if (!res || !proj) continue;
+      if (res.status !== 'ACTIVE' || res.membershipType !== 'RESOURCE') continue;
+      if (proj.status === 'ARCHIVED') continue;
+      if (!intervalsOverlap(updateDate, updateDate, alloc.plannedStartDate, alloc.plannedEndDate)) {
+        continue;
+      }
+
+      const key = `${res.id}:${proj.id}`;
+      if (seenPairs.has(key)) continue;
+      seenPairs.add(key);
+      expectedCount += 1;
+
+      const existingLog = logByPair.get(key);
+      if (submittedGeneralByResource.has(Number(res.id)) || (existingLog && existingLog.status === 'SUBMITTED')) {
+        submittedCount += 1;
+        continue;
+      }
+
+      missingItems.push({
+        resourceMembership: sanitizeCompanyMembership(res),
+        project: {
+          documentId: proj.documentId,
+          name: proj.name,
+          projectKey: proj.projectKey,
+          status: proj.status,
+        },
+        allocation: {
+          documentId: alloc.documentId,
+          responsibility: alloc.responsibility,
+          plannedStartDate: alloc.plannedStartDate,
+          plannedEndDate: alloc.plannedEndDate,
+        },
+        updateStatus:
+          existingLog || draftGeneralByResource.has(Number(res.id)) ? 'DRAFT' : 'MISSING',
+        draftDocumentId:
+          existingLog?.documentId ?? (draftGeneralByResource.has(Number(res.id)) ?
+            logs.find(
+              (log: any) =>
+                !log.project &&
+                Number(log.resourceMembership?.id) === Number(res.id) &&
+                log.status === 'DRAFT'
+            )?.documentId ?? null : null),
+      });
+    }
+
+    ctx.body = {
+      data: missingItems,
+      meta: {
+        updateDate,
+        todayKolkata,
+        expectedCount,
+        submittedCount,
+        missingCount: missingItems.length,
+      },
     };
   },
 
@@ -505,9 +475,8 @@ export default {
         'completedWork',
         'plannedWork',
         'additionalNotes',
+        'issuesOrAssistanceNeeded',
         'status',
-        'relatedAssignmentDocumentIds',
-        'relatedDependencyDocumentIds',
       ],
       'Disallowed fields in daily update payload'
     );
@@ -520,37 +489,25 @@ export default {
     const additionalNotes = optionalNullableString(body.additionalNotes, 'additionalNotes', {
       maxLength: 3000,
     });
-    const status = body.status
-      ? validateEnum(String(body.status).trim().toUpperCase(), DAILY_LOG_STATUSES, 'status')
-      : 'DRAFT';
+    const issuesOrAssistanceNeeded = optionalNullableString(
+      body.issuesOrAssistanceNeeded,
+      'issuesOrAssistanceNeeded',
+      { maxLength: 3000 }
+    );
+    const status = 'SUBMITTED' as const;
 
     const rawProjectDocId =
       typeof body.projectDocumentId === 'string' ? body.projectDocumentId.trim() : '';
-    const project = rawProjectDocId
-      ? await resolveAndValidateProjectForUpdate(
-          strapi,
-          company.id,
-          actorMembership.id,
-          rawProjectDocId,
-          updateDate
-        )
-      : null;
-
-    const [assignmentIds, dependencyIds] = await Promise.all([
-      resolveAndValidateAssignments(
-        strapi,
-        company.id,
-        actorMembership.id,
-        body.relatedAssignmentDocumentIds,
-        project?.id ?? null
-      ),
-      resolveAndValidateDependencies(
-        strapi,
-        company.id,
-        body.relatedDependencyDocumentIds,
-        project?.id ?? null
-      ),
-    ]);
+    if (!rawProjectDocId) {
+      throw new ValidationError('Please select an assigned project for your daily update');
+    }
+    const project = await resolveAndValidateProjectForUpdate(
+      strapi,
+      company.id,
+      actorMembership.id,
+      rawProjectDocId,
+      updateDate
+    );
 
     const uniqueKey = buildUniqueKey(actorMembership.id, updateDate, project?.id ?? null);
     const existing = await strapi.db.query(DAILY_LOG_UID).findOne({
@@ -576,10 +533,9 @@ export default {
           completedWork,
           plannedWork,
           additionalNotes: additionalNotes ?? null,
+          issuesOrAssistanceNeeded: issuesOrAssistanceNeeded ?? null,
           status,
           submittedAt: status === 'SUBMITTED' ? new Date().toISOString() : null,
-          relatedAssignments: assignmentIds,
-          relatedDependencies: dependencyIds,
           uniqueKey,
         },
         populate: DAILY_LOG_POPULATE,
@@ -635,9 +591,8 @@ export default {
         'completedWork',
         'plannedWork',
         'additionalNotes',
+        'issuesOrAssistanceNeeded',
         'status',
-        'relatedAssignmentDocumentIds',
-        'relatedDependencyDocumentIds',
       ],
       'Disallowed fields in daily update payload'
     );
@@ -701,6 +656,13 @@ export default {
         ? optionalNullableString(body.additionalNotes, 'additionalNotes', { maxLength: 3000 })
         : existing.additionalNotes;
 
+    const nextIssuesOrAssistanceNeeded =
+      body.issuesOrAssistanceNeeded !== undefined
+        ? optionalNullableString(body.issuesOrAssistanceNeeded, 'issuesOrAssistanceNeeded', {
+            maxLength: 3000,
+          })
+        : existing.issuesOrAssistanceNeeded;
+
     let nextStatus = existing.status;
     let nextSubmittedAt = existing.submittedAt;
     if (body.status !== undefined) {
@@ -717,27 +679,6 @@ export default {
         nextSubmittedAt = new Date().toISOString();
       }
     }
-
-    const assignmentIds =
-      body.relatedAssignmentDocumentIds !== undefined
-        ? await resolveAndValidateAssignments(
-            strapi,
-            company.id,
-            actorMembership.id,
-            body.relatedAssignmentDocumentIds,
-            nextProject?.id ?? null
-          )
-        : (existing.relatedAssignments ?? []).map((a: any) => a.id);
-
-    const dependencyIds =
-      body.relatedDependencyDocumentIds !== undefined
-        ? await resolveAndValidateDependencies(
-            strapi,
-            company.id,
-            body.relatedDependencyDocumentIds,
-            nextProject?.id ?? null
-          )
-        : (existing.relatedDependencies ?? []).map((d: any) => d.id);
 
     const nextUniqueKey = buildUniqueKey(
       actorMembership.id,
@@ -764,10 +705,9 @@ export default {
           completedWork: nextCompletedWork,
           plannedWork: nextPlannedWork,
           additionalNotes: nextAdditionalNotes ?? null,
+          issuesOrAssistanceNeeded: nextIssuesOrAssistanceNeeded ?? null,
           status: nextStatus,
           submittedAt: nextSubmittedAt,
-          relatedAssignments: assignmentIds,
-          relatedDependencies: dependencyIds,
           uniqueKey: nextUniqueKey,
         },
         populate: DAILY_LOG_POPULATE,

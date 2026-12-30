@@ -1,0 +1,79 @@
+{
+  "kind": "collectionType",
+  "collectionName": "daily_plans",
+  "info": {
+    "singularName": "daily-plan",
+    "pluralName": "daily-plans",
+    "displayName": "Daily Plan",
+    "description": "Two-stage Morning Plan and End-of-Day Report per Resource per working date"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "resourceMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "workingDate": {
+      "type": "date",
+      "required": true
+    },
+    "uniqueKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": true
+    },
+    "morningSubmittedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "eodSubmittedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "morningOnTime": {
+      "type": "boolean",
+      "required": false
+    },
+    "eodOnTime": {
+      "type": "boolean",
+      "required": false
+    },
+    "revisionCount": {
+      "type": "integer",
+      "default": 0,
+      "required": true
+    },
+    "amendmentReason": {
+      "type": "text",
+      "required": false
+    },
+    "items": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::daily-plan-item.daily-plan-item",
+      "mappedBy": "dailyPlan"
+    },
+    "revisions": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::daily-plan-revision.daily-plan-revision",
+      "mappedBy": "dailyPlan"
+    },
+    "followUps": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::manager-follow-up.manager-follow-up",
+      "mappedBy": "dailyPlan"
+    }
+  }
+}

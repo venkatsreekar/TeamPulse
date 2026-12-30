@@ -31,6 +31,24 @@
       "default": "PENDING_ACTIVATION",
       "required": true
     },
+    "timezone": {
+      "type": "string",
+      "default": "Asia/Kolkata",
+      "required": false,
+      "maxLength": 64
+    },
+    "morningPlanDeadline": {
+      "type": "string",
+      "default": "10:30",
+      "required": false,
+      "maxLength": 10
+    },
+    "eodReportDeadline": {
+      "type": "string",
+      "default": "18:30",
+      "required": false,
+      "maxLength": 10
+    },
     "memberships": {
       "type": "relation",
       "relation": "oneToMany",

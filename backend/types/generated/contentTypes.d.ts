@@ -720,6 +720,11 @@ export interface ApiCompanyCompany extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    eodReportDeadline: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 10;
+      }> &
+      Schema.Attribute.DefaultTo<'18:30'>;
     invitations: Schema.Attribute.Relation<
       'oneToMany',
       'api::company-invitation.company-invitation'
@@ -734,6 +739,11 @@ export interface ApiCompanyCompany extends Struct.CollectionTypeSchema {
       'oneToMany',
       'api::company-membership.company-membership'
     >;
+    morningPlanDeadline: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 10;
+      }> &
+      Schema.Attribute.DefaultTo<'10:30'>;
     name: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
@@ -765,6 +775,11 @@ export interface ApiCompanyCompany extends Struct.CollectionTypeSchema {
       'oneToOne',
       'api::subscription.subscription'
     >;
+    timezone: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }> &
+      Schema.Attribute.DefaultTo<'Asia/Kolkata'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -789,6 +804,7 @@ export interface ApiDailyLogDailyLog extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    issuesOrAssistanceNeeded: Schema.Attribute.Text;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -822,6 +838,246 @@ export interface ApiDailyLogDailyLog extends Struct.CollectionTypeSchema {
     updateDate: Schema.Attribute.Date & Schema.Attribute.Required;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+  };
+}
+
+export interface ApiDailyPlanItemDailyPlanItem
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'daily_plan_items';
+  info: {
+    description: 'Individual planned work item and end-of-day outcome within a Daily Plan';
+    displayName: 'Daily Plan Item';
+    pluralName: 'daily-plan-items';
+    singularName: 'daily-plan-item';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    actualCompletedWork: Schema.Attribute.Text;
+    blockerDetails: Schema.Attribute.Text;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    dailyPlan: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::daily-plan.daily-plan'
+    >;
+    expectedOutcome: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::daily-plan-item.daily-plan-item'
+    > &
+      Schema.Attribute.Private;
+    nextSteps: Schema.Attribute.Text;
+    notes: Schema.Attribute.Text;
+    outcome: Schema.Attribute.Enumeration<
+      ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'BLOCKED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'NOT_STARTED'>;
+    plannedWork: Schema.Attribute.Text & Schema.Attribute.Required;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    projectSnapshotKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 30;
+      }>;
+    projectSnapshotName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    remainingWork: Schema.Attribute.Text;
+    sortOrder: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiDailyPlanRevisionDailyPlanRevision
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'daily_plan_revisions';
+  info: {
+    description: 'Append-only revision history for Daily Plan changes';
+    displayName: 'Daily Plan Revision';
+    pluralName: 'daily-plan-revisions';
+    singularName: 'daily-plan-revision';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    changedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    changedByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    dailyPlan: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::daily-plan.daily-plan'
+    >;
+    dailyPlanItem: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::daily-plan-item.daily-plan-item'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::daily-plan-revision.daily-plan-revision'
+    > &
+      Schema.Attribute.Private;
+    newPlannedWork: Schema.Attribute.Text;
+    newProjectName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    previousPlannedWork: Schema.Attribute.Text;
+    previousProjectName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Text;
+    revisionType: Schema.Attribute.Enumeration<
+      [
+        'PLAN_CREATED',
+        'ITEM_ADDED',
+        'ITEM_REVISED',
+        'ITEM_REMOVED',
+        'EOD_AMENDED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ITEM_REVISED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiDailyPlanDailyPlan extends Struct.CollectionTypeSchema {
+  collectionName: 'daily_plans';
+  info: {
+    description: 'Two-stage Morning Plan and End-of-Day Report per Resource per working date';
+    displayName: 'Daily Plan';
+    pluralName: 'daily-plans';
+    singularName: 'daily-plan';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amendmentReason: Schema.Attribute.Text;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    eodOnTime: Schema.Attribute.Boolean;
+    eodSubmittedAt: Schema.Attribute.DateTime;
+    followUps: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::manager-follow-up.manager-follow-up'
+    >;
+    items: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::daily-plan-item.daily-plan-item'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::daily-plan.daily-plan'
+    > &
+      Schema.Attribute.Private;
+    morningOnTime: Schema.Attribute.Boolean;
+    morningSubmittedAt: Schema.Attribute.DateTime;
+    publishedAt: Schema.Attribute.DateTime;
+    resourceMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    revisionCount: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
+    revisions: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::daily-plan-revision.daily-plan-revision'
+    >;
+    uniqueKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    workingDate: Schema.Attribute.Date & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiDailyReminderDailyReminder
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'daily_reminders';
+  info: {
+    description: 'Idempotent in-app reminder history for missing Morning Plans and End-of-Day Reports';
+    displayName: 'Daily Reminder';
+    pluralName: 'daily-reminders';
+    singularName: 'daily-reminder';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deliveryStatus: Schema.Attribute.Enumeration<
+      ['IN_APP_SENT', 'DISMISSED', 'COMPLETED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'IN_APP_SENT'>;
+    linkHref: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::daily-reminder.daily-reminder'
+    > &
+      Schema.Attribute.Private;
+    message: Schema.Attribute.Text & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    readAt: Schema.Attribute.DateTime;
+    reminderType: Schema.Attribute.Enumeration<['MORNING_PLAN', 'EOD_REPORT']> &
+      Schema.Attribute.Required;
+    resourceMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    sentAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    uniqueKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    workingDate: Schema.Attribute.Date & Schema.Attribute.Required;
   };
 }
 
@@ -1060,6 +1316,10 @@ export interface ApiIssueNotificationIssueNotification
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 300;
       }>;
+    projectIssue: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-issue.project-issue'
+    >;
     publishedAt: Schema.Attribute.DateTime;
     readAt: Schema.Attribute.DateTime;
     recipientMembership: Schema.Attribute.Relation<
@@ -1085,6 +1345,7 @@ export interface ApiKbArticleKbArticle extends Struct.CollectionTypeSchema {
   };
   attributes: {
     articlePublishedAt: Schema.Attribute.DateTime;
+    attachments: Schema.Attribute.Media<'files' | 'videos' | 'images', true>;
     authorMembership: Schema.Attribute.Relation<
       'manyToOne',
       'api::company-membership.company-membership'
@@ -1124,6 +1385,10 @@ export interface ApiKbArticleKbArticle extends Struct.CollectionTypeSchema {
       'manyToOne',
       'api::project-task.project-task'
     >;
+    resourceType: Schema.Attribute.Enumeration<
+      ['KT_DOC', 'RECORDING_VIDEO', 'NOTES']
+    > &
+      Schema.Attribute.DefaultTo<'KT_DOC'>;
     slug: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
@@ -1146,6 +1411,10 @@ export interface ApiKbArticleKbArticle extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    videoUrl: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 1000;
+      }>;
   };
 }
 
@@ -1196,6 +1465,62 @@ export interface ApiKnowledgeArticleKnowledgeArticle
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 200;
         minLength: 2;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiManagerFollowUpManagerFollowUp
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'manager_follow_ups';
+  info: {
+    description: 'Private internal Manager follow-up notes on Daily Plan items';
+    displayName: 'Manager Follow-Up';
+    pluralName: 'manager-follow-ups';
+    singularName: 'manager-follow-up';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    createdByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    dailyPlan: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::daily-plan.daily-plan'
+    >;
+    dailyPlanItem: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::daily-plan-item.daily-plan-item'
+    >;
+    history: Schema.Attribute.JSON;
+    internalNote: Schema.Attribute.Text & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::manager-follow-up.manager-follow-up'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    resourceMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    status: Schema.Attribute.Enumeration<['OPEN', 'IN_PROGRESS', 'RESOLVED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OPEN'>;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
       }>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -1301,6 +1626,135 @@ export interface ApiProjectAllocationProjectAllocation
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'PLANNED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiProjectIssueCommentProjectIssueComment
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'project_issue_comments';
+  info: {
+    description: 'Immutable comments and status transition history for ProjectIssue';
+    displayName: 'ProjectIssueComment';
+    pluralName: 'project-issue-comments';
+    singularName: 'project-issue-comment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    authorMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    body: Schema.Attribute.Text & Schema.Attribute.Required;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    isStatusEvent: Schema.Attribute.Boolean &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<false>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::project-issue-comment.project-issue-comment'
+    > &
+      Schema.Attribute.Private;
+    nextStatus: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    previousStatus: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    projectIssue: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::project-issue.project-issue'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiProjectIssueProjectIssue
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'project_issues';
+  info: {
+    description: 'Resource-reported issue against an assigned project, independent of project status';
+    displayName: 'ProjectIssue';
+    pluralName: 'project-issues';
+    singularName: 'project-issue';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    acknowledgedAt: Schema.Attribute.DateTime;
+    assignedToMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    category: Schema.Attribute.Enumeration<
+      [
+        'TECHNICAL',
+        'MISSING_INFO',
+        'ACCESS',
+        'EXTERNAL_DEPENDENCY',
+        'REQUIREMENT_CLARIFICATION',
+        'OTHER',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'TECHNICAL'>;
+    comments: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::project-issue-comment.project-issue-comment'
+    >;
+    company: Schema.Attribute.Relation<'manyToOne', 'api::company.company'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::project-issue.project-issue'
+    > &
+      Schema.Attribute.Private;
+    project: Schema.Attribute.Relation<'manyToOne', 'api::project.project'>;
+    publishedAt: Schema.Attribute.DateTime;
+    reportedByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    resolutionSummary: Schema.Attribute.Text;
+    resolvedAt: Schema.Attribute.DateTime;
+    resolvedByMembership: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::company-membership.company-membership'
+    >;
+    severity: Schema.Attribute.Enumeration<
+      ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'MEDIUM'>;
+    status: Schema.Attribute.Enumeration<
+      ['OPEN', 'ACKNOWLEDGED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OPEN'>;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 150;
+        minLength: 3;
+      }>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2392,14 +2846,21 @@ declare module '@strapi/strapi' {
       'api::company-membership.company-membership': ApiCompanyMembershipCompanyMembership;
       'api::company.company': ApiCompanyCompany;
       'api::daily-log.daily-log': ApiDailyLogDailyLog;
+      'api::daily-plan-item.daily-plan-item': ApiDailyPlanItemDailyPlanItem;
+      'api::daily-plan-revision.daily-plan-revision': ApiDailyPlanRevisionDailyPlanRevision;
+      'api::daily-plan.daily-plan': ApiDailyPlanDailyPlan;
+      'api::daily-reminder.daily-reminder': ApiDailyReminderDailyReminder;
       'api::daily-update.daily-update': ApiDailyUpdateDailyUpdate;
       'api::demo-payment-transaction.demo-payment-transaction': ApiDemoPaymentTransactionDemoPaymentTransaction;
       'api::dependency.dependency': ApiDependencyDependency;
       'api::issue-notification.issue-notification': ApiIssueNotificationIssueNotification;
       'api::kb-article.kb-article': ApiKbArticleKbArticle;
       'api::knowledge-article.knowledge-article': ApiKnowledgeArticleKnowledgeArticle;
+      'api::manager-follow-up.manager-follow-up': ApiManagerFollowUpManagerFollowUp;
       'api::ownership-transfer-request.ownership-transfer-request': ApiOwnershipTransferRequestOwnershipTransferRequest;
       'api::project-allocation.project-allocation': ApiProjectAllocationProjectAllocation;
+      'api::project-issue-comment.project-issue-comment': ApiProjectIssueCommentProjectIssueComment;
+      'api::project-issue.project-issue': ApiProjectIssueProjectIssue;
       'api::project-task.project-task': ApiProjectTaskProjectTask;
       'api::project.project': ApiProjectProject;
       'api::subscription.subscription': ApiSubscriptionSubscription;

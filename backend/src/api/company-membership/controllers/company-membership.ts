@@ -117,12 +117,21 @@ export default {
       'Invalid fields for creating a company member'
     );
 
-    const membershipType = body.membershipType ?? 'MANAGER';
-    if (membershipType === 'PRIMARY_OWNER') {
-      throw new ForbiddenError('A company can only have one Primary Owner');
+    const membershipType = body.membershipType ?? 'RESOURCE';
+    if (membershipType === 'PRIMARY_OWNER' || membershipType === 'MANAGER') {
+      ctx.status = 403;
+      ctx.body = {
+        data: null,
+        error: {
+          status: 403,
+          name: 'ForbiddenError',
+          message: 'Each workspace supports exactly one Manager. Additional Manager creation is disabled.',
+        },
+      };
+      return;
     }
-    if (membershipType !== 'MANAGER' && membershipType !== 'RESOURCE') {
-      throw new ValidationError('membershipType must be MANAGER or RESOURCE');
+    if (membershipType !== 'RESOURCE') {
+      throw new ValidationError('membershipType must be RESOURCE');
     }
 
     const displayName = requireNonEmptyString(body.displayName, 'displayName', {

@@ -18,6 +18,7 @@ const { ForbiddenError, NotFoundError, ValidationError } = errors;
 
 const KB_ARTICLE_UID = 'api::kb-article.kb-article';
 const PROJECT_UID = 'api::project.project';
+const ALLOCATION_UID = 'api::project-allocation.project-allocation';
 const TASK_UID = 'api::project-task.project-task';
 const DEPENDENCY_UID = 'api::dependency.dependency';
 
@@ -33,10 +34,31 @@ const KB_CATEGORIES = [
 ] as const;
 
 const KB_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
+const KB_RESOURCE_TYPES = ['KT_DOC', 'RECORDING_VIDEO', 'NOTES'] as const;
+
+function sanitizeOptionalVideoUrl(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 1000) {
+    throw new ValidationError('videoUrl must be 1000 characters or fewer');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new ValidationError('videoUrl must start with https:// or http://');
+    }
+  } catch (err) {
+    if (err instanceof ValidationError) throw err;
+    throw new ValidationError('Please provide a valid recording URL (https:// or http://)');
+  }
+  return trimmed;
+}
 
 const KB_POPULATE = {
   company: true,
   project: true,
+  attachments: true,
   authorMembership: {
     populate: { user: true },
   },
@@ -64,6 +86,19 @@ function sanitizeKbArticle(article: any) {
     category: article.category ?? 'OTHER',
     tags: Array.isArray(article.tags) ? article.tags : [],
     status: article.status ?? 'DRAFT',
+    resourceType: article.resourceType ?? 'KT_DOC',
+    videoUrl: article.videoUrl ?? null,
+    attachments: Array.isArray(article.attachments)
+      ? article.attachments.map((f: any) => ({
+          id: Number(f.id),
+          documentId: f.documentId ?? null,
+          name: String(f.name ?? 'file'),
+          ext: f.ext ? String(f.ext) : '',
+          mime: String(f.mime ?? 'application/octet-stream'),
+          size: Number(f.size ?? 0),
+          url: String(f.url ?? ''),
+        }))
+      : [],
     articlePublishedAt: article.articlePublishedAt ?? null,
     company: article.company ? sanitizeCompany(article.company) : null,
     project: article.project
@@ -71,6 +106,7 @@ function sanitizeKbArticle(article: any) {
           documentId: article.project.documentId,
           name: article.project.name,
           projectKey: article.project.projectKey,
+          status: article.project.status ?? null,
         }
       : null,
     authorMembership: article.authorMembership
@@ -317,7 +353,47 @@ export default {
           meta: { pagination: { page, pageSize, pageCount: 0, total: 0 } },
         };
       }
+      if (!isManager) {
+        if (project.status === 'ARCHIVED') {
+          throw new ForbiddenError('This project is archived and not accessible');
+        }
+        const activeAlloc = await strapi.db.query(ALLOCATION_UID).findOne({
+          where: {
+            company: { id: company.id },
+            resourceMembership: { id: actorMembership.id },
+            project: { id: project.id },
+            status: 'ACTIVE',
+          },
+        });
+        if (!activeAlloc) {
+          throw new ForbiddenError('You do not have access to KT resources for this project');
+        }
+      }
       andConditions.push({ project: { id: project.id } });
+    } else if (!isManager) {
+      const allocations = await strapi.db.query(ALLOCATION_UID).findMany({
+        where: {
+          company: { id: company.id },
+          resourceMembership: { id: actorMembership.id },
+          status: 'ACTIVE',
+        },
+        populate: { project: true },
+      });
+      const activeProjectIds = Array.from(
+        new Set(
+          (allocations as any[])
+            .filter((a) => a.project && a.project.status !== 'ARCHIVED')
+            .map((a) => Number(a.project.id))
+            .filter((id) => Number.isInteger(id) && id > 0)
+        )
+      );
+      if (activeProjectIds.length > 0) {
+        andConditions.push({
+          $or: [{ project: null }, { project: { id: { $in: activeProjectIds } } }],
+        });
+      } else {
+        andConditions.push({ project: null });
+      }
     }
 
     const search = typeof ctx.query?.search === 'string' ? ctx.query.search.trim() : '';
@@ -412,6 +488,9 @@ export default {
         'category',
         'tags',
         'status',
+        'resourceType',
+        'videoUrl',
+        'attachmentIds',
         'projectDocumentId',
         'relatedTaskDocumentId',
         'relatedDependencyDocumentId',
@@ -420,11 +499,24 @@ export default {
     );
 
     const title = requireNonEmptyString(body.title, 'title', { maxLength: 200 });
-    const content = requireNonEmptyString(body.content, 'content', { maxLength: 50000 });
+    const rawContent = typeof body.content === 'string' ? body.content.trim() : '';
     const summary = optionalNullableString(body.summary, 'summary', { maxLength: 1000 });
     const category = body.category
       ? validateEnum(String(body.category).trim().toUpperCase(), KB_CATEGORIES, 'category')
       : 'OTHER';
+    const resourceType = body.resourceType
+      ? validateEnum(String(body.resourceType).trim().toUpperCase(), KB_RESOURCE_TYPES, 'resourceType')
+      : 'KT_DOC';
+    const videoUrl = sanitizeOptionalVideoUrl(body.videoUrl);
+    const attachmentIds = Array.isArray(body.attachmentIds)
+      ? body.attachmentIds.map((id: any) => Number(id)).filter((id: number) => Number.isInteger(id) && id > 0)
+      : [];
+    const content =
+      rawContent ||
+      (videoUrl ? `Project recording video: ${videoUrl}` : attachmentIds.length > 0 ? 'Attached KT file(s).' : '');
+    if (!content) {
+      throw new ValidationError('Please add written notes, upload a file, or provide a video link');
+    }
     const tags = normalizeTags(body.tags);
 
     let status: (typeof KB_STATUSES)[number] = 'DRAFT';
@@ -462,6 +554,9 @@ export default {
           category,
           tags,
           status,
+          resourceType,
+          videoUrl,
+          ...(attachmentIds.length > 0 ? { attachments: attachmentIds } : {}),
           articlePublishedAt: status === 'PUBLISHED' ? new Date().toISOString() : null,
           company: company.id,
           project: project ? project.id : null,
@@ -526,6 +621,9 @@ export default {
         'category',
         'tags',
         'status',
+        'resourceType',
+        'videoUrl',
+        'attachmentIds',
         'projectDocumentId',
         'relatedTaskDocumentId',
         'relatedDependencyDocumentId',
@@ -549,6 +647,19 @@ export default {
       body.category !== undefined
         ? validateEnum(String(body.category).trim().toUpperCase(), KB_CATEGORIES, 'category')
         : existing.category;
+    const nextResourceType =
+      body.resourceType !== undefined
+        ? validateEnum(
+            String(body.resourceType).trim().toUpperCase(),
+            KB_RESOURCE_TYPES,
+            'resourceType'
+          )
+        : existing.resourceType ?? 'KT_DOC';
+    const nextVideoUrl =
+      body.videoUrl !== undefined ? sanitizeOptionalVideoUrl(body.videoUrl) : existing.videoUrl ?? null;
+    const nextAttachmentIds = Array.isArray(body.attachmentIds)
+      ? body.attachmentIds.map((id: any) => Number(id)).filter((id: number) => Number.isInteger(id) && id > 0)
+      : undefined;
     const nextTags = body.tags !== undefined ? normalizeTags(body.tags) : existing.tags ?? [];
 
     let nextStatus = existing.status;
@@ -603,6 +714,9 @@ export default {
           category: nextCategory,
           tags: nextTags,
           status: nextStatus,
+          resourceType: nextResourceType,
+          videoUrl: nextVideoUrl,
+          ...(nextAttachmentIds !== undefined ? { attachments: nextAttachmentIds } : {}),
           articlePublishedAt: nextPublishedAt,
           project: project ? project.id : null,
           relatedTask: relatedTask ? relatedTask.id : null,
@@ -686,6 +800,35 @@ export default {
 
     return {
       data: sanitizeKbArticle(updated),
+    };
+  },
+
+  async delete(ctx: any) {
+    const company = ctx.state.company;
+    const documentId = ctx.params?.documentId;
+
+    if (!documentId) {
+      throw new ValidationError('Article documentId is required');
+    }
+
+    const existing = await strapi.db.query(KB_ARTICLE_UID).findOne({
+      where: {
+        documentId,
+        company: { id: company.id },
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundError('Knowledge article not found');
+    }
+
+    await strapi.documents(KB_ARTICLE_UID).delete({ documentId });
+
+    return {
+      data: {
+        documentId,
+        deleted: true,
+      },
     };
   },
 };

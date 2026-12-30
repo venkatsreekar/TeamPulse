@@ -1,0 +1,69 @@
+{
+  "kind": "collectionType",
+  "collectionName": "daily_plan_revisions",
+  "info": {
+    "singularName": "daily-plan-revision",
+    "pluralName": "daily-plan-revisions",
+    "displayName": "Daily Plan Revision",
+    "description": "Append-only revision history for Daily Plan changes"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "dailyPlan": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::daily-plan.daily-plan",
+      "inversedBy": "revisions"
+    },
+    "dailyPlanItem": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::daily-plan-item.daily-plan-item"
+    },
+    "revisionType": {
+      "type": "enumeration",
+      "enum": ["PLAN_CREATED", "ITEM_ADDED", "ITEM_REVISED", "ITEM_REMOVED", "EOD_AMENDED"],
+      "default": "ITEM_REVISED",
+      "required": true
+    },
+    "previousPlannedWork": {
+      "type": "text",
+      "required": false
+    },
+    "newPlannedWork": {
+      "type": "text",
+      "required": false
+    },
+    "previousProjectName": {
+      "type": "string",
+      "required": false,
+      "maxLength": 200
+    },
+    "newProjectName": {
+      "type": "string",
+      "required": false,
+      "maxLength": 200
+    },
+    "reason": {
+      "type": "text",
+      "required": false
+    },
+    "changedByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "changedAt": {
+      "type": "datetime",
+      "required": true
+    }
+  }
+}

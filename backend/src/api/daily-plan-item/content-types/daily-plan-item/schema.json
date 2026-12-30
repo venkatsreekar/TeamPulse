@@ -1,0 +1,81 @@
+{
+  "kind": "collectionType",
+  "collectionName": "daily_plan_items",
+  "info": {
+    "singularName": "daily-plan-item",
+    "pluralName": "daily-plan-items",
+    "displayName": "Daily Plan Item",
+    "description": "Individual planned work item and end-of-day outcome within a Daily Plan"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "dailyPlan": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::daily-plan.daily-plan",
+      "inversedBy": "items"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "projectSnapshotName": {
+      "type": "string",
+      "required": false,
+      "maxLength": 200
+    },
+    "projectSnapshotKey": {
+      "type": "string",
+      "required": false,
+      "maxLength": 30
+    },
+    "plannedWork": {
+      "type": "text",
+      "required": true
+    },
+    "expectedOutcome": {
+      "type": "text",
+      "required": false
+    },
+    "notes": {
+      "type": "text",
+      "required": false
+    },
+    "outcome": {
+      "type": "enumeration",
+      "enum": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "BLOCKED"],
+      "default": "NOT_STARTED",
+      "required": true
+    },
+    "actualCompletedWork": {
+      "type": "text",
+      "required": false
+    },
+    "remainingWork": {
+      "type": "text",
+      "required": false
+    },
+    "blockerDetails": {
+      "type": "text",
+      "required": false
+    },
+    "nextSteps": {
+      "type": "text",
+      "required": false
+    },
+    "sortOrder": {
+      "type": "integer",
+      "default": 0,
+      "required": true
+    }
+  }
+}

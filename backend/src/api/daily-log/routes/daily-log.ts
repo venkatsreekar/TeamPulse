@@ -10,6 +10,14 @@ export default {
     },
     {
       method: 'GET',
+      path: '/daily-logs/missing',
+      handler: 'daily-log.missing',
+      config: {
+        policies: ['global::is-company-manager'],
+      },
+    },
+    {
+      method: 'GET',
       path: '/daily-logs/:documentId',
       handler: 'daily-log.findOne',
       config: {

@@ -48,5 +48,13 @@ export default {
         policies: ['global::is-company-manager'],
       },
     },
+    {
+      method: 'DELETE',
+      path: '/kb-articles/:documentId',
+      handler: 'kb-article.delete',
+      config: {
+        policies: ['global::is-company-manager'],
+      },
+    },
   ],
 };

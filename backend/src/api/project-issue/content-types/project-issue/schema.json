@@ -1,0 +1,94 @@
+{
+  "kind": "collectionType",
+  "collectionName": "project_issues",
+  "info": {
+    "singularName": "project-issue",
+    "pluralName": "project-issues",
+    "displayName": "ProjectIssue",
+    "description": "Resource-reported issue against an assigned project, independent of project status"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "project": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project.project"
+    },
+    "reportedByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "assignedToMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "resolvedByMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "title": {
+      "type": "string",
+      "required": true,
+      "minLength": 3,
+      "maxLength": 150
+    },
+    "description": {
+      "type": "text",
+      "required": true
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "TECHNICAL",
+        "MISSING_INFO",
+        "ACCESS",
+        "EXTERNAL_DEPENDENCY",
+        "REQUIREMENT_CLARIFICATION",
+        "OTHER"
+      ],
+      "default": "TECHNICAL",
+      "required": true
+    },
+    "severity": {
+      "type": "enumeration",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "default": "MEDIUM",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["OPEN", "ACKNOWLEDGED", "IN_PROGRESS", "RESOLVED", "CLOSED"],
+      "default": "OPEN",
+      "required": true
+    },
+    "resolutionSummary": {
+      "type": "text",
+      "required": false
+    },
+    "acknowledgedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "resolvedAt": {
+      "type": "datetime",
+      "required": false
+    },
+    "comments": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::project-issue-comment.project-issue-comment",
+      "mappedBy": "projectIssue"
+    }
+  }
+}

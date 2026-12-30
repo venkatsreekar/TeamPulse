@@ -2,26 +2,9 @@ import { errors } from '@strapi/utils';
 import { ALL_APP_ROLE_NAMES, isAdminOrLead, requireActiveUser } from '../../../utils/roles';
 import { sanitizeDailyUpdate, sanitizeUser } from '../../../utils/sanitize';
 import { getStandupComplianceToday, USER_SAFE_POPULATE } from '../../../utils/users';
-import {
-  buildResourceAvailabilitySummary,
-  intervalsOverlap,
-} from '../../../utils/allocation-capacity';
-import {
-  addCalendarDays,
-  computeTaskScheduleState,
-  countTasksByStatus,
-  formatDependencyLite,
-  formatTaskLite,
-  isOverdueTask,
-  TASK_SCHEDULE_STATE_LABELS,
-} from '../../../utils/dashboard-helpers';
+import { intervalsOverlap } from '../../../utils/allocation-capacity';
 import { getAsiaKolkataDateString } from '../../../utils/date';
-import { pruneStaleFocusOnRead } from '../../../utils/dependency-rules';
-import {
-  isPrimaryOwnerMembership,
-  sanitizeCompany,
-  sanitizeCompanyMembership,
-} from '../../../utils/tenancy';
+import { sanitizeCompany, sanitizeCompanyMembership } from '../../../utils/tenancy';
 
 const { ForbiddenError } = errors;
 
@@ -32,17 +15,11 @@ const BLOCKER_UID = 'api::blocker.blocker';
 const KNOWLEDGE_UID = 'api::knowledge-article.knowledge-article';
 
 const MEMBERSHIP_UID = 'api::company-membership.company-membership';
-const TEAM_UID = 'api::team.team';
 const PROJECT_UID = 'api::project.project';
 const ALLOCATION_UID = 'api::project-allocation.project-allocation';
-const PROJECT_TASK_UID = 'api::project-task.project-task';
-const TASK_ASSIGNMENT_UID = 'api::task-assignment.task-assignment';
-const DEPENDENCY_UID = 'api::dependency.dependency';
 const DAILY_LOG_UID = 'api::daily-log.daily-log';
+const PROJECT_ISSUE_UID = 'api::project-issue.project-issue';
 const KB_ARTICLE_UID = 'api::kb-article.kb-article';
-const SUBSCRIPTION_UID = 'api::subscription.subscription';
-const TXN_UID = 'api::demo-payment-transaction.demo-payment-transaction';
-const TRANSFER_UID = 'api::ownership-transfer-request.ownership-transfer-request';
 
 interface RecentActivityItem {
   id: string;
@@ -124,6 +101,77 @@ function buildKnowledgeActivity(article: any): RecentActivityItem {
     title: `${article.title} (${article.category})`,
     actor: sanitizeUser(article.author),
     timestamp: article.createdAt ?? new Date().toISOString(),
+  };
+}
+
+function formatKbLite(a: any) {
+  return {
+    documentId: a.documentId,
+    title: String(a.title ?? ''),
+    slug: String(a.slug ?? ''),
+    summary: a.summary ?? null,
+    category: String(a.category ?? 'OTHER'),
+    tags: Array.isArray(a.tags) ? a.tags : [],
+    articlePublishedAt: a.articlePublishedAt ?? null,
+    project: a.project
+      ? {
+          documentId: a.project.documentId,
+          name: a.project.name,
+          projectKey: a.project.projectKey,
+        }
+      : null,
+    authorMembership: a.authorMembership
+      ? sanitizeCompanyMembership(a.authorMembership)
+      : null,
+  };
+}
+
+function formatProjectIssueLite(iss: any) {
+  const comments = Array.isArray(iss.comments) ? iss.comments : [];
+  const sortedComments = [...comments].sort((a: any, b: any) =>
+    String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))
+  );
+  const latestManagerReply =
+    sortedComments.find(
+      (c: any) =>
+        !c.isStatusEvent &&
+        (c.authorMembership?.membershipType === 'MANAGER' ||
+          c.authorMembership?.membershipType === 'PRIMARY_OWNER')
+    ) ?? null;
+  const latestComment = sortedComments[0] ?? null;
+
+  return {
+    documentId: iss.documentId,
+    title: String(iss.title ?? ''),
+    category: String(iss.category ?? 'OTHER'),
+    severity: String(iss.severity ?? 'MEDIUM'),
+    status: String(iss.status ?? 'OPEN'),
+    resolutionSummary: iss.resolutionSummary ?? null,
+    resolvedAt: iss.resolvedAt ?? null,
+    project: iss.project
+      ? {
+          documentId: iss.project.documentId,
+          name: iss.project.name,
+          projectKey: iss.project.projectKey,
+        }
+      : null,
+    reportedBy: iss.reportedByMembership
+      ? sanitizeCompanyMembership(iss.reportedByMembership)
+      : null,
+    assignedTo: iss.assignedToMembership
+      ? sanitizeCompanyMembership(iss.assignedToMembership)
+      : null,
+    commentsCount: comments.length,
+    latestManagerResponse: latestManagerReply
+      ? {
+          body: String(latestManagerReply.body ?? ''),
+          authorName: String(latestManagerReply.authorMembership?.displayName ?? 'Manager'),
+          createdAt: latestManagerReply.createdAt ?? null,
+        }
+      : null,
+    latestCommentAt: latestComment?.createdAt ?? null,
+    createdAt: iss.createdAt ?? null,
+    updatedAt: iss.updatedAt ?? null,
   };
 }
 
@@ -273,559 +321,338 @@ export default {
 
   async manager(ctx: any) {
     const company = ctx.state.company;
-    const actorMembership = ctx.state.membership;
-    const isOwner = isPrimaryOwnerMembership(actorMembership.membershipType);
     const today = getAsiaKolkataDateString();
-    const upcomingDeadlineLimit = addCalendarDays(today, 14);
 
     ctx.set('Cache-Control', 'no-store, private, max-age=0');
 
-    const [
-      memberships,
-      teams,
-      projects,
-      allocations,
-      tasks,
-      assignments,
-      dependencies,
-      dailyLogs,
-      kbArticles,
-      subscription,
-      transactions,
-      transfers,
-    ] = await Promise.all([
-      strapi.db.query(MEMBERSHIP_UID).findMany({
-        where: { company: { id: company.id } },
-        populate: ['user'],
-      }),
-      strapi.db.query(TEAM_UID).findMany({
-        where: { company: { id: company.id } },
-        populate: { managers: true, members: true },
-      }),
-      strapi.db.query(PROJECT_UID).findMany({
-        where: { company: { id: company.id } },
-        populate: { managers: { populate: ['user'] } },
-        orderBy: [{ targetEndDate: 'asc' }, { name: 'asc' }],
-      }),
-      strapi.db.query(ALLOCATION_UID).findMany({
-        where: { company: { id: company.id } },
-        populate: {
-          resourceMembership: { populate: ['user'] },
-          project: true,
-        },
-        orderBy: { plannedStartDate: 'asc' },
-      }),
-      strapi.db.query(PROJECT_TASK_UID).findMany({
-        where: { company: { id: company.id } },
-        populate: { project: true, team: true },
-        orderBy: [{ plannedDueDate: 'asc' }, { updatedAt: 'desc' }],
-      }),
-      strapi.db.query(TASK_ASSIGNMENT_UID).findMany({
-        where: {
-          company: { id: company.id },
-          status: 'ACTIVE',
-        },
-        populate: {
-          task: { populate: ['project'] },
-          resourceMembership: { populate: ['user'] },
-          projectAllocation: true,
-        },
-      }),
-      strapi.db.query(DEPENDENCY_UID).findMany({
-        where: { company: { id: company.id } },
-        populate: {
-          project: true,
-          dependentTask: true,
-          predecessorTask: true,
-        },
-        orderBy: { updatedAt: 'desc' },
-      }),
-      strapi.db.query(DAILY_LOG_UID).findMany({
-        where: { company: { id: company.id } },
-        populate: {
-          resourceMembership: { populate: ['user'] },
-          project: true,
-        },
-        orderBy: [{ updateDate: 'desc' }, { updatedAt: 'desc' }],
-        limit: 50,
-      }),
-      strapi.db.query(KB_ARTICLE_UID).findMany({
-        where: {
-          company: { id: company.id },
-          status: 'PUBLISHED',
-        },
-        populate: {
-          project: true,
-          authorMembership: { populate: ['user'] },
-        },
-        orderBy: [{ articlePublishedAt: 'desc' }, { updatedAt: 'desc' }],
-        limit: 8,
-      }),
-      isOwner
-        ? strapi.db.query(SUBSCRIPTION_UID).findOne({
-            where: { company: { id: company.id } },
-          })
-        : Promise.resolve(null),
-      isOwner
-        ? strapi.db.query(TXN_UID).findMany({
-            where: { company: { id: company.id } },
-            orderBy: { attemptedAt: 'desc' },
-            limit: 5,
-          })
-        : Promise.resolve([]),
-      isOwner
-        ? strapi.db.query(TRANSFER_UID).findMany({
-            where: { company: { id: company.id }, status: 'PENDING' },
-            populate: {
-              fromMembership: { populate: ['user'] },
-              toMembership: { populate: ['user'] },
+    const [memberships, projects, allocations, dailyLogs, projectIssues, kbArticles] =
+      await Promise.all([
+        strapi.db.query(MEMBERSHIP_UID).findMany({
+          where: { company: { id: company.id } },
+          populate: { user: true },
+        }),
+        strapi.db.query(PROJECT_UID).findMany({
+          where: { company: { id: company.id } },
+          orderBy: [{ updatedAt: 'desc' }, { name: 'asc' }],
+        }),
+        strapi.db.query(ALLOCATION_UID).findMany({
+          where: { company: { id: company.id } },
+          populate: {
+            resourceMembership: { populate: { user: true } },
+            project: true,
+          },
+          orderBy: [{ createdAt: 'desc' }],
+        }),
+        strapi.db.query(DAILY_LOG_UID).findMany({
+          where: { company: { id: company.id } },
+          populate: {
+            resourceMembership: { populate: { user: true } },
+            project: true,
+          },
+          orderBy: [{ updateDate: 'desc' }, { updatedAt: 'desc' }],
+          limit: 100,
+        }),
+        strapi.db.query(PROJECT_ISSUE_UID).findMany({
+          where: { company: { id: company.id } },
+          populate: {
+            project: true,
+            reportedByMembership: { populate: { user: true } },
+            assignedToMembership: { populate: { user: true } },
+            resolvedByMembership: { populate: { user: true } },
+            comments: {
+              populate: {
+                authorMembership: { populate: { user: true } },
+              },
+              orderBy: [{ createdAt: 'desc' }],
             },
-            orderBy: { createdAt: 'desc' },
-          })
-        : Promise.resolve([]),
-    ]);
+          },
+          orderBy: [{ updatedAt: 'desc' }],
+          limit: 100,
+        }),
+        strapi.db.query(KB_ARTICLE_UID).findMany({
+          where: { company: { id: company.id }, status: 'PUBLISHED' },
+          populate: {
+            project: true,
+            authorMembership: { populate: { user: true } },
+          },
+          orderBy: [{ articlePublishedAt: 'desc' }, { updatedAt: 'desc' }],
+          limit: 6,
+        }),
+      ]);
 
-    await pruneStaleFocusOnRead(strapi, assignments as any[]);
-
-    // Strict scoping for regular MANAGER: only their managed teams, projects, and resources
-    const scopedTeams = isOwner
-      ? (teams as any[])
-      : (teams as any[]).filter(
-          (t) =>
-            Array.isArray(t.managers) &&
-            t.managers.some((m: any) => Number(m.id) === Number(actorMembership.id))
-        );
-    const scopedProjects = isOwner
-      ? (projects as any[])
-      : (projects as any[]).filter(
-          (p) =>
-            Array.isArray(p.managers) &&
-            p.managers.some((m: any) => Number(m.id) === Number(actorMembership.id))
-        );
-    const allowedProjectIds = new Set(scopedProjects.map((p) => Number(p.id)));
-    const scopedAllocations = isOwner
-      ? (allocations as any[])
-      : (allocations as any[]).filter((a) => a.project && allowedProjectIds.has(Number(a.project.id)));
-
-    const allowedResourceIds = new Set<number>();
-    if (!isOwner) {
-      for (const t of scopedTeams) {
-        if (Array.isArray(t.members)) {
-          for (const m of t.members) allowedResourceIds.add(Number(m.id));
-        }
-      }
-      for (const a of scopedAllocations) {
-        if (a.resourceMembership?.id) allowedResourceIds.add(Number(a.resourceMembership.id));
-      }
-    }
-
-    const scopedMemberships = isOwner
-      ? (memberships as any[])
-      : (memberships as any[]).filter(
-          (m) =>
-            Number(m.id) === Number(actorMembership.id) || allowedResourceIds.has(Number(m.id))
-        );
-    const scopedTasks = isOwner
-      ? (tasks as any[])
-      : (tasks as any[]).filter((t) => t.project && allowedProjectIds.has(Number(t.project.id)));
-    const scopedAssignments = isOwner
-      ? (assignments as any[])
-      : (assignments as any[]).filter((a) => a.task?.project && allowedProjectIds.has(Number(a.task.project.id)));
-    const scopedDependencies = isOwner
-      ? (dependencies as any[])
-      : (dependencies as any[]).filter((d) => d.project && allowedProjectIds.has(Number(d.project.id)));
-    const scopedDailyLogs = isOwner
-      ? (dailyLogs as any[])
-      : (dailyLogs as any[]).filter(
-          (dl) =>
-            (dl.project && allowedProjectIds.has(Number(dl.project.id))) ||
-            (!dl.project && dl.resourceMembership?.id && allowedResourceIds.has(Number(dl.resourceMembership.id)))
-        );
-
-    // Membership counts
-    const activeTeamCount = scopedTeams.filter((t) => t.status === 'ACTIVE').length;
-    const activeResourceMemberships = scopedMemberships.filter(
-      (m) => m.membershipType === 'RESOURCE' && m.status === 'ACTIVE'
+    const resourceMemberships = (memberships as any[]).filter(
+      (m) => m.membershipType === 'RESOURCE'
     );
-    const inactiveResourceMemberships = scopedMemberships.filter(
-      (m) => m.membershipType === 'RESOURCE' && m.status !== 'ACTIVE'
-    );
-    const activeManagerCount = isOwner
-      ? (memberships as any[]).filter(
-          (m) =>
-            (m.membershipType === 'MANAGER' || m.membershipType === 'PRIMARY_OWNER') &&
-            m.status === 'ACTIVE'
-        ).length
-      : 1;
+    const activeResourcesCount = resourceMemberships.filter((m) => m.status === 'ACTIVE').length;
+    const inactiveResourcesCount = resourceMemberships.filter((m) => m.status !== 'ACTIVE').length;
 
-    // Tasks & Dependencies aggregation
-    const allTasks = scopedTasks;
-    const tasksByStatus = countTasksByStatus(allTasks);
-    const activeTaskCount =
-      tasksByStatus.TODO + tasksByStatus.IN_PROGRESS + tasksByStatus.IN_REVIEW;
-    const overdueTasks = allTasks.filter((t) => isOverdueTask(t, today));
-
-    const allDeps = scopedDependencies;
-    const unresolvedDeps = allDeps.filter((d) => d.status !== 'COMPLETED');
-    const criticalDeps = unresolvedDeps.filter((d) => d.status === 'CRITICAL');
-    const delayedDeps = unresolvedDeps.filter((d) => d.status === 'DELAYED');
-
-    const blockedTaskMap = new Map<string, any>();
-    for (const dep of unresolvedDeps) {
-      const dt = dep.dependentTask;
-      if (dt && dt.status !== 'COMPLETED' && dt.status !== 'CANCELLED') {
-        blockedTaskMap.set(dt.documentId, {
-          ...formatTaskLite(
-            allTasks.find((t) => t.documentId === dt.documentId) ?? dt,
-            today
-          ),
-          blockingDependency: formatDependencyLite(dep),
-        });
-      }
-    }
-    const blockedTasks = Array.from(blockedTaskMap.values());
-
-    // Index tasks & deps by project ID (avoids N+1 lookups)
-    const tasksByProjectId = new Map<number, any[]>();
-    for (const t of allTasks) {
-      const pid = Number(t.project?.id);
-      if (!pid) continue;
-      const list = tasksByProjectId.get(pid) ?? [];
-      list.push(t);
-      tasksByProjectId.set(pid, list);
-    }
-
-    const unresolvedDepsByProjectId = new Map<number, any[]>();
-    for (const d of unresolvedDeps) {
-      const pid = Number(d.project?.id);
-      if (!pid) continue;
-      const list = unresolvedDepsByProjectId.get(pid) ?? [];
-      list.push(d);
-      unresolvedDepsByProjectId.set(pid, list);
-    }
-
-    const projectsByStatus = {
+    const projectStatusCounts = {
       PLANNING: 0,
       ACTIVE: 0,
       ON_HOLD: 0,
       COMPLETED: 0,
       ARCHIVED: 0,
     };
-    const projectItems = scopedProjects.map((p) => {
-      const st = String(p.status ?? 'PLANNING');
-      if (st in projectsByStatus) {
-        projectsByStatus[st as keyof typeof projectsByStatus] += 1;
+    for (const p of projects as any[]) {
+      const s = String(p.status ?? 'PLANNING') as keyof typeof projectStatusCounts;
+      if (s in projectStatusCounts) projectStatusCounts[s] += 1;
+    }
+
+    // Build per-project counts from batched data
+    const assignedResourceCountByProject = new Map<number, Set<number>>();
+    for (const alloc of allocations as any[]) {
+      if (
+        alloc.status === 'ACTIVE' &&
+        alloc.project?.id &&
+        alloc.resourceMembership?.id &&
+        alloc.resourceMembership?.status === 'ACTIVE'
+      ) {
+        const set = assignedResourceCountByProject.get(Number(alloc.project.id)) ?? new Set<number>();
+        set.add(Number(alloc.resourceMembership.id));
+        assignedResourceCountByProject.set(Number(alloc.project.id), set);
       }
-      const pTasks = tasksByProjectId.get(Number(p.id)) ?? [];
-      const nonCancelled = pTasks.filter((t) => t.status !== 'CANCELLED');
-      const completedCount = nonCancelled.filter((t) => t.status === 'COMPLETED').length;
-      const blockedCount = nonCancelled.filter((t) => t.status === 'BLOCKED').length;
-      const overdueCount = pTasks.filter((t) => isOverdueTask(t, today)).length;
-      const pStates = nonCancelled.map((t) => computeTaskScheduleState(t, today));
-      const completedOnTimeCount = pStates.filter((s) => s === 'COMPLETED_ON_TIME').length;
-      const completedLateCount = pStates.filter((s) => s === 'COMPLETED_LATE').length;
-      const completedDateUnavailableCount = pStates.filter(
-        (s) => s === 'COMPLETED_DATE_UNAVAILABLE'
-      ).length;
-      const pDeps = unresolvedDepsByProjectId.get(Number(p.id)) ?? [];
+    }
 
-      return {
-        documentId: p.documentId,
-        name: p.name,
-        projectKey: p.projectKey,
-        status: p.status,
-        priority: p.priority,
-        plannedStartDate: p.plannedStartDate ?? null,
-        targetEndDate: p.targetEndDate ?? null,
-        completedTaskCount: completedCount,
-        totalTaskCount: nonCancelled.length,
-        blockedTaskCount: blockedCount,
-        completedOnTimeCount,
-        completedLateCount,
-        completedDateUnavailableCount,
-        overdueTaskCount: overdueCount,
-        outstandingDependencyCount: pDeps.length,
-        managers: Array.isArray(p.managers)
-          ? p.managers.map(sanitizeCompanyMembership)
-          : [],
-      };
-    });
+    const openIssuesByProject = new Map<number, number>();
+    const latestActivityByProject = new Map<number, string>();
+    const touchProjectActivity = (projectId: number | undefined, ts: string | null | undefined) => {
+      if (!projectId || !ts) return;
+      const prev = latestActivityByProject.get(projectId);
+      if (!prev || ts > prev) latestActivityByProject.set(projectId, ts);
+    };
 
-    const upcomingDeadlines = projectItems.filter(
-      (p) =>
-        (p.status === 'PLANNING' || p.status === 'ACTIVE' || p.status === 'ON_HOLD') &&
-        p.targetEndDate &&
-        p.targetEndDate >= today &&
-        p.targetEndDate <= upcomingDeadlineLimit
-    );
+    for (const iss of projectIssues as any[]) {
+      const pid = iss.project?.id ? Number(iss.project.id) : undefined;
+      if (pid) {
+        if (iss.status === 'OPEN' || iss.status === 'ACKNOWLEDGED' || iss.status === 'IN_PROGRESS') {
+          openIssuesByProject.set(pid, (openIssuesByProject.get(pid) ?? 0) + 1);
+        }
+        touchProjectActivity(pid, iss.updatedAt || iss.createdAt);
+      }
+    }
 
-    const affectedProjectMap = new Map<
-      string,
-      { documentId: string; name: string; projectKey: string; reasons: string[] }
-    >();
-    for (const p of projectItems) {
-      const reasons: string[] = [];
-      if (p.overdueTaskCount > 0) reasons.push(`${p.overdueTaskCount} overdue task(s)`);
-      const pDeps = allDeps.filter(
-        (d) =>
-          d.project?.documentId === p.documentId &&
-          (d.status === 'CRITICAL' || d.status === 'DELAYED')
-      );
-      if (pDeps.length > 0) reasons.push(`${pDeps.length} critical/delayed dependency(ies)`);
-      if (reasons.length > 0) {
-        affectedProjectMap.set(p.documentId, {
+    for (const log of dailyLogs as any[]) {
+      const pid = log.project?.id ? Number(log.project.id) : undefined;
+      if (pid) touchProjectActivity(pid, log.submittedAt || log.updatedAt || log.createdAt);
+    }
+
+    const projectItems = (projects as any[])
+      .filter((p) => p.status !== 'ARCHIVED')
+      .map((p) => {
+        const pid = Number(p.id);
+        return {
           documentId: p.documentId,
-          name: p.name,
-          projectKey: p.projectKey,
-          reasons,
+          name: String(p.name ?? ''),
+          projectKey: String(p.projectKey ?? ''),
+          status: String(p.status ?? 'PLANNING'),
+          priority: String(p.priority ?? 'MEDIUM'),
+          plannedStartDate: p.plannedStartDate ?? null,
+          targetEndDate: p.targetEndDate ?? null,
+          assignedResourcesCount: assignedResourceCountByProject.get(pid)?.size ?? 0,
+          openIssuesCount: openIssuesByProject.get(pid) ?? 0,
+          latestActivityAt: latestActivityByProject.get(pid) ?? p.updatedAt ?? p.createdAt ?? null,
+        };
+      });
+
+    // Daily Updates overview (Asia/Kolkata today)
+    const todayLogs = (dailyLogs as any[]).filter(
+      (l) => l.updateDate === today && l.status === 'SUBMITTED'
+    );
+    const submittedTodayGeneralCount = todayLogs.filter((l) => !l.project).length;
+    const submittedTodayProjectCount = todayLogs.filter((l) => Boolean(l.project)).length;
+
+    const submittedPairSet = new Set<string>();
+    const submittedGeneralResourceSet = new Set<number>();
+    for (const l of todayLogs) {
+      if (l.project?.id && l.resourceMembership?.id) {
+        submittedPairSet.add(`${l.resourceMembership.id}:${l.project.id}`);
+      } else if (!l.project && l.resourceMembership?.id) {
+        submittedGeneralResourceSet.add(Number(l.resourceMembership.id));
+      }
+    }
+
+    const draftPairMap = new Map<string, string>();
+    const draftGeneralResourceMap = new Map<number, string>();
+    for (const l of dailyLogs as any[]) {
+      if (l.updateDate === today && l.status === 'DRAFT' && l.project?.id && l.resourceMembership?.id) {
+        draftPairMap.set(`${l.resourceMembership.id}:${l.project.id}`, l.documentId);
+      } else if (l.updateDate === today && l.status === 'DRAFT' && !l.project && l.resourceMembership?.id) {
+        draftGeneralResourceMap.set(Number(l.resourceMembership.id), l.documentId);
+      }
+    }
+
+    const seenExpected = new Set<string>();
+    const missingUpdates: any[] = [];
+    for (const alloc of allocations as any[]) {
+      const res = alloc.resourceMembership;
+      const proj = alloc.project;
+      if (!res || !proj) continue;
+      if (alloc.status !== 'ACTIVE' || res.status !== 'ACTIVE' || res.membershipType !== 'RESOURCE') {
+        continue;
+      }
+      if (proj.status === 'ARCHIVED') continue;
+      if (!intervalsOverlap(today, today, alloc.plannedStartDate, alloc.plannedEndDate)) continue;
+
+      const key = `${res.id}:${proj.id}`;
+      if (seenExpected.has(key)) continue;
+      seenExpected.add(key);
+
+      if (!submittedPairSet.has(key) && !submittedGeneralResourceSet.has(Number(res.id))) {
+        missingUpdates.push({
+          resourceMembership: sanitizeCompanyMembership(res),
+          project: {
+            documentId: proj.documentId,
+            name: proj.name,
+            projectKey: proj.projectKey,
+          },
+          updateStatus:
+            draftPairMap.has(key) || draftGeneralResourceMap.has(Number(res.id)) ? 'DRAFT' : 'MISSING',
+          draftDocumentId:
+            draftPairMap.get(key) ?? draftGeneralResourceMap.get(Number(res.id)) ?? null,
         });
       }
     }
 
-    // Group allocations by resource membership id
-    const allocsByResourceId = new Map<number, any[]>();
-    for (const a of scopedAllocations) {
-      const rid = Number(a.resourceMembership?.id);
-      if (!rid) continue;
-      const list = allocsByResourceId.get(rid) ?? [];
-      list.push(a);
-      allocsByResourceId.set(rid, list);
+    const recentSubmittedUpdates = (dailyLogs as any[])
+      .filter((l) => l.status === 'SUBMITTED')
+      .slice(0, 6)
+      .map((l) => ({
+        documentId: l.documentId,
+        updateDate: l.updateDate,
+        completedWork: String(l.completedWork ?? ''),
+        plannedWork: String(l.plannedWork ?? ''),
+        issuesOrAssistanceNeeded: l.issuesOrAssistanceNeeded ?? null,
+        submittedAt: l.submittedAt ?? null,
+        isGeneral: !l.project,
+        resourceMembership: l.resourceMembership
+          ? sanitizeCompanyMembership(l.resourceMembership)
+          : null,
+        project: l.project
+          ? {
+              documentId: l.project.documentId,
+              name: l.project.name,
+              projectKey: l.project.projectKey,
+            }
+          : null,
+      }));
+
+    // Project Issues overview
+    const formattedIssues = (projectIssues as any[]).map(formatProjectIssueLite);
+    const issueCounts = {
+      total: formattedIssues.length,
+      open: formattedIssues.filter((i) => i.status === 'OPEN').length,
+      acknowledged: formattedIssues.filter((i) => i.status === 'ACKNOWLEDGED').length,
+      inProgress: formattedIssues.filter((i) => i.status === 'IN_PROGRESS').length,
+      resolved: formattedIssues.filter((i) => i.status === 'RESOLVED').length,
+      closed: formattedIssues.filter((i) => i.status === 'CLOSED').length,
+      highOrCriticalOpen: formattedIssues.filter(
+        (i) =>
+          (i.severity === 'CRITICAL' || i.severity === 'HIGH') &&
+          (i.status === 'OPEN' || i.status === 'ACKNOWLEDGED' || i.status === 'IN_PROGRESS')
+      ).length,
+    };
+
+    // Real Recent Activity (assignments, submitted updates, issues, comments, resolutions)
+    const recentActivity: Array<{
+      id: string;
+      type: 'ASSIGNMENT' | 'DAILY_UPDATE' | 'ISSUE_REPORTED' | 'ISSUE_COMMENT' | 'ISSUE_RESOLVED';
+      timestamp: string;
+      actorName: string;
+      summary: string;
+      href: string;
+    }> = [];
+
+    for (const alloc of (allocations as any[]).slice(0, 8)) {
+      if (!alloc.createdAt) continue;
+      recentActivity.push({
+        id: `alloc-${alloc.documentId}`,
+        type: 'ASSIGNMENT',
+        timestamp: String(alloc.createdAt),
+        actorName: String(alloc.resourceMembership?.displayName ?? 'Resource'),
+        summary: `Assigned to ${alloc.project?.projectKey ?? 'Project'} (${alloc.responsibility})`,
+        href: alloc.project?.documentId ? `/manager/projects/${alloc.project.documentId}` : '/manager/projects',
+      });
     }
 
-    // Current Work entries (matching /task-assignments/current-work semantics)
-    const activeAllocs = scopedAllocations.filter((a) =>
-      ['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status)
-    );
-    const currentWorkItems = activeAllocs.map((alloc) => {
-      const rId = Number(alloc.resourceMembership?.id);
-      const pId = Number(alloc.project?.id);
-      const matchingAssigns = scopedAssignments.filter(
-        (a) => Number(a.resourceMembership?.id) === rId && Number(a.task?.project?.id) === pId
-      );
-      const focusAssign = matchingAssigns.find((a) => Boolean(a.isCurrentFocus)) ?? null;
-      const otherAssigns = matchingAssigns.filter(
-        (a) => !focusAssign || Number(a.id) !== Number(focusAssign.id)
-      );
-      const timestamps = matchingAssigns
-        .map((a) => a.task?.updatedAt || a.focusChangedAt || a.assignedAt)
-        .filter(Boolean)
-        .sort();
+    for (const l of (dailyLogs as any[]).filter((x) => x.status === 'SUBMITTED').slice(0, 8)) {
+      recentActivity.push({
+        id: `log-${l.documentId}`,
+        type: 'DAILY_UPDATE',
+        timestamp: String(l.submittedAt || l.updatedAt || l.createdAt || ''),
+        actorName: String(l.resourceMembership?.displayName ?? 'Resource'),
+        summary: `Submitted ${l.project ? l.project.projectKey : 'General'} daily update (${l.updateDate})`,
+        href: `/manager/daily-updates/${l.documentId}`,
+      });
+    }
 
-      return {
-        resource: sanitizeCompanyMembership(alloc.resourceMembership),
-        project: alloc.project
-          ? {
-              documentId: alloc.project.documentId,
-              name: alloc.project.name,
-              projectKey: alloc.project.projectKey,
-              status: alloc.project.status,
-            }
-          : null,
-        responsibility: alloc.responsibility,
-        allocationStatus: alloc.status,
-        currentFocusTask: focusAssign
-          ? {
-              assignmentDocumentId: focusAssign.documentId,
-              taskDocumentId: focusAssign.task.documentId,
-              title: focusAssign.task.title,
-              status: focusAssign.task.status,
-              plannedDueDate: focusAssign.task.plannedDueDate ?? null,
-              scheduleState: computeTaskScheduleState(focusAssign.task, today),
-              scheduleStateLabel:
-                TASK_SCHEDULE_STATE_LABELS[computeTaskScheduleState(focusAssign.task, today)],
-              focusChangedAt: focusAssign.focusChangedAt ?? null,
-              updatedAt: focusAssign.task.updatedAt ?? null,
-            }
-          : null,
-        otherAssignedTasks: otherAssigns.map((a) => ({
-          assignmentDocumentId: a.documentId,
-          taskDocumentId: a.task.documentId,
-          title: a.task.title,
-          status: a.task.status,
-          plannedDueDate: a.task.plannedDueDate ?? null,
-          scheduleState: computeTaskScheduleState(a.task, today),
-          scheduleStateLabel:
-            TASK_SCHEDULE_STATE_LABELS[computeTaskScheduleState(a.task, today)],
-          updatedAt: a.task.updatedAt ?? null,
-        })),
-        lastActivityAt: timestamps.length > 0 ? timestamps[timestamps.length - 1] : null,
-      };
-    });
+    for (const iss of (projectIssues as any[]).slice(0, 10)) {
+      recentActivity.push({
+        id: `iss-${iss.documentId}`,
+        type: 'ISSUE_REPORTED',
+        timestamp: String(iss.createdAt || ''),
+        actorName: String(iss.reportedByMembership?.displayName ?? 'Resource'),
+        summary: `Reported issue on ${iss.project?.projectKey ?? 'Project'}: ${iss.title}`,
+        href: `/manager/issues/${iss.documentId}`,
+      });
+      if (iss.resolvedAt) {
+        recentActivity.push({
+          id: `iss-res-${iss.documentId}`,
+          type: 'ISSUE_RESOLVED',
+          timestamp: String(iss.resolvedAt),
+          actorName: String(iss.resolvedByMembership?.displayName ?? 'Manager'),
+          summary: `Resolved issue: ${iss.title}`,
+          href: `/manager/issues/${iss.documentId}`,
+        });
+      }
+      const comments = Array.isArray(iss.comments) ? iss.comments : [];
+      for (const c of comments.slice(0, 3)) {
+        if (c.isStatusEvent) continue;
+        recentActivity.push({
+          id: `iss-c-${c.documentId}`,
+          type: 'ISSUE_COMMENT',
+          timestamp: String(c.createdAt || ''),
+          actorName: String(c.authorMembership?.displayName ?? 'Member'),
+          summary: `Commented on "${iss.title}"`,
+          href: `/manager/issues/${iss.documentId}`,
+        });
+      }
+    }
 
-    // Resource assignment overview (no percentage/capacity math)
-    let resourcesWithActiveAllocations = 0;
-
-    const resourceItems = activeResourceMemberships.map((m) => {
-      const rAllocs = allocsByResourceId.get(Number(m.id)) ?? [];
-      const availability = buildResourceAvailabilitySummary(rAllocs);
-      if (availability.currentAllocationsCount > 0) resourcesWithActiveAllocations += 1;
-
-      const currentProjects = rAllocs
-        .filter(
-          (a) =>
-            ['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status) &&
-            intervalsOverlap(a.plannedStartDate, a.plannedEndDate, today, today)
-        )
-        .map((a) => ({
-          projectDocumentId: a.project?.documentId ?? null,
-          projectName: a.project?.name ?? 'Project',
-          projectKey: a.project?.projectKey ?? '',
-          responsibility: a.responsibility,
-          status: a.status,
-        }));
-
-      const currentTasksByProject = currentWorkItems
-        .filter((cw) => cw.resource?.documentId === m.documentId)
-        .map((cw) => ({
-          projectDocumentId: cw.project?.documentId ?? null,
-          projectName: cw.project?.name ?? 'Project',
-          projectKey: cw.project?.projectKey ?? '',
-          currentFocusTask: cw.currentFocusTask,
-        }));
-
-      return {
-        membership: sanitizeCompanyMembership(m),
-        activeProjectsCount: currentProjects.length,
-        currentProjects,
-        currentTasksByProject,
-      };
-    });
-
-    const inactiveWithUnresolvedAllocations = inactiveResourceMemberships
-      .map((m) => {
-        const unresolved = (allocsByResourceId.get(Number(m.id)) ?? []).filter((a) =>
-          ['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status)
-        );
-        if (unresolved.length === 0) return null;
-        return {
-          membership: sanitizeCompanyMembership(m),
-          unresolvedAllocationCount: unresolved.length,
-        };
-      })
-      .filter(Boolean);
-
-    // Daily updates & KB previews
-    const allLogs = scopedDailyLogs;
-    const submittedTodayCount = allLogs.filter(
-      (l) => l.status === 'SUBMITTED' && l.updateDate === today
-    ).length;
-
-    const recentUpdates = allLogs.slice(0, 8).map((l) => ({
-      documentId: l.documentId,
-      updateDate: l.updateDate,
-      status: l.status,
-      submittedAt: l.submittedAt ?? null,
-      isGeneral: !l.project,
-      completedWork: l.completedWork ?? '',
-      plannedWork: l.plannedWork ?? '',
-      resourceMembership: l.resourceMembership
-        ? sanitizeCompanyMembership(l.resourceMembership)
-        : null,
-      project: l.project
-        ? {
-            documentId: l.project.documentId,
-            name: l.project.name,
-            projectKey: l.project.projectKey,
-          }
-        : null,
-    }));
-
-    const recentPublishedArticles = (kbArticles as any[]).map((a) => ({
-      documentId: a.documentId,
-      title: a.title,
-      slug: a.slug,
-      summary: a.summary ?? null,
-      category: a.category,
-      tags: Array.isArray(a.tags) ? a.tags : [],
-      articlePublishedAt: a.articlePublishedAt ?? null,
-      project: a.project
-        ? {
-            documentId: a.project.documentId,
-            name: a.project.name,
-            projectKey: a.project.projectKey,
-          }
-        : null,
-      authorMembership: a.authorMembership
-        ? sanitizeCompanyMembership(a.authorMembership)
-        : null,
-    }));
-
-    const ownerSection = isOwner
-      ? {
-          subscription: subscription
-            ? {
-                documentId: subscription.documentId,
-                planCode: subscription.planCode,
-                planName: subscription.planName,
-                billingCycle: subscription.billingCycle,
-                status: subscription.status,
-                startDate: subscription.startDate ?? null,
-                expiryDate: subscription.expiryDate ?? null,
-              }
-            : null,
-          recentTransactions: (transactions as any[]).map((txn) => ({
-            documentId: txn.documentId,
-            transactionRef: txn.transactionRef,
-            status: txn.status,
-            amount: Number(txn.amount ?? 0),
-            currency: txn.currency ?? 'INR',
-            attemptedAt: txn.attemptedAt ?? null,
-          })),
-          pendingOwnershipTransfers: (transfers as any[]).map((tr) => ({
-            documentId: tr.documentId,
-            status: tr.status,
-            expiresAt: tr.expiresAt ?? null,
-            fromMembership: tr.fromMembership ? sanitizeCompanyMembership(tr.fromMembership) : null,
-            toMembership: tr.toMembership ? sanitizeCompanyMembership(tr.toMembership) : null,
-          })),
-        }
-      : null;
+    recentActivity.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
 
     ctx.body = {
       data: {
-        role: actorMembership.membershipType,
         asOfDate: today,
-        companyOverview: {
+        workspaceOverview: {
           company: sanitizeCompany(company),
-          activeTeamCount,
-          activeProjectCount: projectsByStatus.ACTIVE,
-          activeResourceCount: activeResourceMemberships.length,
-          activeManagerCount,
+          activeResourcesCount,
+          inactiveResourcesCount,
+          activeProjectsCount: projectStatusCounts.ACTIVE,
+          completedProjectsCount: projectStatusCounts.COMPLETED,
+          onHoldProjectsCount: projectStatusCounts.ON_HOLD,
+          planningProjectsCount: projectStatusCounts.PLANNING,
         },
-        ownerSection,
         projectOverview: {
           totalProjects: projectItems.length,
-          countsByStatus: projectsByStatus,
-          upcomingDeadlines,
-          projectsWithOverdueTasks: projectItems.filter((p) => p.overdueTaskCount > 0),
+          countsByStatus: projectStatusCounts,
           items: projectItems,
         },
-        resourceOverview: {
-          totalActiveResources: activeResourceMemberships.length,
-          resourcesWithActiveAllocations,
-          inactiveWithUnresolvedAllocations,
-          items: resourceItems,
-        },
-        taskDependencyOverview: {
-          totalActiveTasks: activeTaskCount,
-          tasksByStatus,
-          completedTasks: tasksByStatus.COMPLETED,
-          overdueTasksCount: overdueTasks.length,
-          overdueTasks: overdueTasks.slice(0, 10).map((t) => formatTaskLite(t, today)),
-          blockedTasksCount: blockedTasks.length,
-          blockedTasks: blockedTasks.slice(0, 10),
-          criticalDependenciesCount: criticalDeps.length,
-          delayedDependenciesCount: delayedDeps.length,
-          dependencies: unresolvedDeps.slice(0, 15).map(formatDependencyLite),
-          affectedProjects: Array.from(affectedProjectMap.values()),
-        },
-        currentWork: currentWorkItems,
         dailyUpdatesOverview: {
-          submittedTodayCount,
-          recentUpdates,
+          submittedTodayTotal: todayLogs.length,
+          submittedTodayGeneralCount,
+          submittedTodayProjectCount,
+          expectedProjectUpdatesCount: seenExpected.size,
+          missingUpdatesCount: missingUpdates.length,
+          missingUpdates,
+          recentUpdates: recentSubmittedUpdates,
         },
+        projectIssuesOverview: {
+          counts: issueCounts,
+          recentIssues: formattedIssues.slice(0, 8),
+        },
+        recentActivity: recentActivity.slice(0, 15),
         knowledgeOverview: {
-          recentPublishedArticles,
+          recentPublishedArticles: (kbArticles as any[]).map(formatKbLite),
         },
       },
     };
@@ -840,28 +667,16 @@ export default {
     }
 
     const today = getAsiaKolkataDateString();
-    const upcomingTaskLimit = addCalendarDays(today, 7);
     ctx.set('Cache-Control', 'no-store, private, max-age=0');
 
-    const [allocations, assignments, dailyLogs, kbArticles] = await Promise.all([
+    const [allocations, dailyLogs, myIssues, kbArticles] = await Promise.all([
       strapi.db.query(ALLOCATION_UID).findMany({
         where: {
           company: { id: company.id },
           resourceMembership: { id: actorMembership.id },
         },
         populate: { project: true },
-        orderBy: { plannedStartDate: 'asc' },
-      }),
-      strapi.db.query(TASK_ASSIGNMENT_UID).findMany({
-        where: {
-          company: { id: company.id },
-          resourceMembership: { id: actorMembership.id },
-          status: { $in: ['ACTIVE', 'COMPLETED'] },
-        },
-        populate: {
-          task: { populate: ['project', 'team'] },
-          projectAllocation: true,
-        },
+        orderBy: [{ plannedStartDate: 'asc' }],
       }),
       strapi.db.query(DAILY_LOG_UID).findMany({
         where: {
@@ -872,6 +687,24 @@ export default {
         orderBy: [{ updateDate: 'desc' }, { updatedAt: 'desc' }],
         limit: 20,
       }),
+      strapi.db.query(PROJECT_ISSUE_UID).findMany({
+        where: {
+          company: { id: company.id },
+          reportedByMembership: { id: actorMembership.id },
+        },
+        populate: {
+          project: true,
+          assignedToMembership: { populate: { user: true } },
+          comments: {
+            populate: {
+              authorMembership: { populate: { user: true } },
+            },
+            orderBy: [{ createdAt: 'desc' }],
+          },
+        },
+        orderBy: [{ updatedAt: 'desc' }],
+        limit: 25,
+      }),
       strapi.db.query(KB_ARTICLE_UID).findMany({
         where: {
           company: { id: company.id },
@@ -879,192 +712,48 @@ export default {
         },
         populate: {
           project: true,
-          authorMembership: { populate: ['user'] },
+          authorMembership: { populate: { user: true } },
         },
         orderBy: [{ articlePublishedAt: 'desc' }, { updatedAt: 'desc' }],
-        limit: 8,
+        limit: 6,
       }),
     ]);
 
-    await pruneStaleFocusOnRead(strapi, assignments as any[]);
-
-    // Only fetch dependencies on projects this Resource is actively allocated to
-    const authorizedProjectIds = Array.from(
-      new Set(
-        (allocations as any[])
-          .filter((a) => a.status === 'ACTIVE' && a.project?.id)
-          .map((a) => Number(a.project.id))
-      )
-    );
-
-    const dependencies =
-      authorizedProjectIds.length > 0
-        ? await strapi.db.query(DEPENDENCY_UID).findMany({
-            where: {
-              company: { id: company.id },
-              project: { id: { $in: authorizedProjectIds } },
-            },
-            populate: {
-              project: true,
-              dependentTask: true,
-              predecessorTask: true,
-            },
-            orderBy: { updatedAt: 'desc' },
-          })
-        : [];
-
-    const allAllocs = allocations as any[];
-    const availability = buildResourceAvailabilitySummary(allAllocs);
-
-    // Allocations categorization
-    const currentAllocations = allAllocs
-      .filter(
-        (a) =>
-          ['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status) &&
-          intervalsOverlap(a.plannedStartDate, a.plannedEndDate, today, today)
-      )
-      .map((a) => ({
-        documentId: a.documentId,
-        responsibility: a.responsibility,
-        status: a.status,
-        plannedStartDate: a.plannedStartDate,
-        plannedEndDate: a.plannedEndDate,
-        project: a.project
-          ? {
-              documentId: a.project.documentId,
-              name: a.project.name,
-              projectKey: a.project.projectKey,
-              status: a.project.status,
-            }
-          : null,
-      }));
-
-    const upcomingAllocations = allAllocs
-      .filter(
-        (a) =>
-          ['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status) && a.plannedStartDate > today
-      )
-      .map((a) => ({
-        documentId: a.documentId,
-        responsibility: a.responsibility,
-        status: a.status,
-        plannedStartDate: a.plannedStartDate,
-        plannedEndDate: a.plannedEndDate,
-        project: a.project
-          ? {
-              documentId: a.project.documentId,
-              name: a.project.name,
-              projectKey: a.project.projectKey,
-              status: a.project.status,
-            }
-          : null,
-      }));
-
-    const historicalAllocations = allAllocs
-      .filter(
-        (a) =>
-          a.status === 'COMPLETED' ||
-          a.status === 'CANCELLED' ||
-          (['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status) && a.plannedEndDate < today)
-      )
-      .map((a) => ({
-        documentId: a.documentId,
-        responsibility: a.responsibility,
-        status: a.status,
-        plannedStartDate: a.plannedStartDate,
-        plannedEndDate: a.plannedEndDate,
-        project: a.project
-          ? {
-              documentId: a.project.documentId,
-              name: a.project.name,
-              projectKey: a.project.projectKey,
-              status: a.project.status,
-            }
-          : null,
-      }));
-
-    // Deduplicate assigned tasks
-    const taskMap = new Map<string, any>();
-    for (const assign of assignments as any[]) {
-      if (assign.task?.documentId) {
-        taskMap.set(assign.task.documentId, assign.task);
-      }
-    }
-    const assignedTaskList = Array.from(taskMap.values()).map((t) => formatTaskLite(t, today));
-    const activeAssignedTasks = assignedTaskList.filter(
-      (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELLED'
-    );
-    const inProgressTasks = assignedTaskList.filter((t) => t.status === 'IN_PROGRESS');
-    const inReviewTasks = assignedTaskList.filter((t) => t.status === 'IN_REVIEW');
-    const completedTasks = assignedTaskList.filter((t) => t.status === 'COMPLETED');
-    const overdueTasks = activeAssignedTasks.filter((t) => t.isOverdue);
-    const upcomingDueTasks = activeAssignedTasks.filter(
-      (t) => t.plannedDueDate && t.plannedDueDate >= today && t.plannedDueDate <= upcomingTaskLimit
-    );
-
-    // My Current Work per allocated project (active/planned/on-hold)
-    const activeAllocRows = allAllocs.filter((a) =>
-      ['ACTIVE', 'PLANNED', 'ON_HOLD'].includes(a.status)
-    );
-    const myCurrentWork = activeAllocRows.map((alloc) => {
-      const pid = Number(alloc.project?.id);
-      const matchingAssigns = (assignments as any[]).filter(
-        (a) => a.status === 'ACTIVE' && Number(a.task?.project?.id) === pid
-      );
-      const focusAssign = matchingAssigns.find((a) => Boolean(a.isCurrentFocus)) ?? null;
-
-      return {
-        allocationDocumentId: alloc.documentId,
-        allocationStatus: alloc.status,
-        responsibility: alloc.responsibility,
-        plannedStartDate: alloc.plannedStartDate,
-        plannedEndDate: alloc.plannedEndDate,
-        project: alloc.project
-          ? {
-              documentId: alloc.project.documentId,
-              name: alloc.project.name,
-              projectKey: alloc.project.projectKey,
-              status: alloc.project.status,
-            }
-          : null,
-        currentFocusTask: focusAssign
-          ? {
-              assignmentDocumentId: focusAssign.documentId,
-              taskDocumentId: focusAssign.task.documentId,
-              title: focusAssign.task.title,
-              status: focusAssign.task.status,
-              plannedDueDate: focusAssign.task.plannedDueDate ?? null,
-              scheduleState: computeTaskScheduleState(focusAssign.task, today),
-              scheduleStateLabel:
-                TASK_SCHEDULE_STATE_LABELS[computeTaskScheduleState(focusAssign.task, today)],
-              focusChangedAt: focusAssign.focusChangedAt ?? null,
-              updatedAt: focusAssign.task.updatedAt ?? null,
-            }
-          : null,
-        assignedTasksCount: matchingAssigns.length,
-      };
+    const formatAlloc = (a: any) => ({
+      documentId: a.documentId,
+      responsibility: String(a.responsibility ?? ''),
+      status: String(a.status ?? 'ACTIVE'),
+      plannedStartDate: a.plannedStartDate ?? null,
+      plannedEndDate: a.plannedEndDate ?? null,
+      actualStartDate: a.actualStartDate ?? null,
+      actualEndDate: a.actualEndDate ?? null,
+      project: a.project
+        ? {
+            documentId: a.project.documentId,
+            name: String(a.project.name ?? ''),
+            projectKey: String(a.project.projectKey ?? ''),
+            status: String(a.project.status ?? 'ACTIVE'),
+            plannedStartDate: a.project.plannedStartDate ?? null,
+            targetEndDate: a.project.targetEndDate ?? null,
+          }
+        : null,
     });
 
-    // Dependencies affecting my assigned tasks or authorized projects
-    const myTaskDocIds = new Set(assignedTaskList.map((t) => t.documentId));
-    const allProjectDeps = (dependencies as any[]).map(formatDependencyLite);
-    const unresolvedRelevantDeps = allProjectDeps.filter(
-      (d) =>
-        d.isHoldingUpWork &&
-        ((d.dependentTask && myTaskDocIds.has(d.dependentTask.documentId)) ||
-          d.status === 'CRITICAL' ||
-          d.status === 'DELAYED')
-    );
+    const formattedAllocs = (allocations as any[]).map(formatAlloc);
+    const activeAssignments = formattedAllocs.filter((a) => a.status === 'ACTIVE');
+    const upcomingAssignments = formattedAllocs.filter((a) => a.status === 'PLANNED');
+    const completedAssignments = formattedAllocs.filter((a) => a.status === 'COMPLETED');
 
-    // My Daily Updates summary
-    const myLogs = (dailyLogs as any[]).map((l) => ({
+    const formatLog = (l: any) => ({
       documentId: l.documentId,
       updateDate: l.updateDate,
-      status: l.status,
+      completedWork: String(l.completedWork ?? ''),
+      plannedWork: String(l.plannedWork ?? ''),
+      additionalNotes: l.additionalNotes ?? null,
+      issuesOrAssistanceNeeded: l.issuesOrAssistanceNeeded ?? null,
+      status: String(l.status ?? 'DRAFT'),
       submittedAt: l.submittedAt ?? null,
       isGeneral: !l.project,
-      completedWork: l.completedWork ?? '',
-      plannedWork: l.plannedWork ?? '',
       project: l.project
         ? {
             documentId: l.project.documentId,
@@ -1072,70 +761,41 @@ export default {
             projectKey: l.project.projectKey,
           }
         : null,
-    }));
+    });
 
-    const todayGeneralUpdate = myLogs.find((l) => l.updateDate === today && l.isGeneral) ?? null;
-    const todayProjectUpdates = myLogs.filter((l) => l.updateDate === today && !l.isGeneral);
+    const formattedLogs = (dailyLogs as any[]).map(formatLog);
+    const todayUpdates = formattedLogs.filter((l) => l.updateDate === today);
+    const submittedTodayCount = todayUpdates.filter((l) => l.status === 'SUBMITTED').length;
+
+    const formattedIssues = (myIssues as any[]).map(formatProjectIssueLite);
+    const openIssuesCount = formattedIssues.filter(
+      (i) => i.status === 'OPEN' || i.status === 'ACKNOWLEDGED' || i.status === 'IN_PROGRESS'
+    ).length;
+    const issuesWithManagerReplyCount = formattedIssues.filter((i) =>
+      Boolean(i.latestManagerResponse)
+    ).length;
 
     ctx.body = {
       data: {
-        role: actorMembership.membershipType,
         asOfDate: today,
         company: sanitizeCompany(company),
         membership: sanitizeCompanyMembership(actorMembership),
-        personalOverview: {
-          activeAllocationCount: availability.currentAllocationsCount,
-          activeProjectsCount: availability.activeProjectsCount,
-          activeAssignedTaskCount: activeAssignedTasks.length,
-          inProgressTaskCount: inProgressTasks.length,
-          blockedTaskCount: activeAssignedTasks.filter((t) => t.status === 'BLOCKED').length,
-          completedTaskCount: completedTasks.length,
-          completedOnTimeCount: completedTasks.filter((t) => t.scheduleState === 'COMPLETED_ON_TIME').length,
-          completedLateCount: completedTasks.filter((t) => t.scheduleState === 'COMPLETED_LATE').length,
-          completedDateUnavailableCount: completedTasks.filter((t) => t.scheduleState === 'COMPLETED_DATE_UNAVAILABLE').length,
-          overdueTaskCount: overdueTasks.length,
+        myOverview: {
+          activeProjectsCount: activeAssignments.length,
+          upcomingAssignmentsCount: upcomingAssignments.length,
+          completedAssignmentsCount: completedAssignments.length,
+          submittedUpdatesTodayCount: submittedTodayCount,
+          openIssuesCount,
+          issuesWithManagerReplyCount,
         },
-        myCurrentWork,
-        myTasks: {
-          assignedTasks: activeAssignedTasks,
-          inProgressTasks,
-          inReviewTasks,
-          completedTasks,
-          upcomingDueTasks,
-          overdueTasks,
+        myProjects: [...activeAssignments, ...upcomingAssignments],
+        todayWork: {
+          updates: todayUpdates,
+          recentUpdates: formattedLogs.slice(0, 6),
         },
-        myAllocations: {
-          currentAllocations,
-          upcomingAllocations,
-          historicalAllocations,
-          summary: availability,
-        },
-        myDailyUpdates: {
-          todayGeneralUpdate,
-          todayProjectUpdates,
-          recentUpdates: myLogs.slice(0, 8),
-        },
-        dependenciesAffectingWork: unresolvedRelevantDeps,
+        myIssues: formattedIssues.slice(0, 8),
         knowledgeBase: {
-          recentPublishedArticles: (kbArticles as any[]).map((a) => ({
-            documentId: a.documentId,
-            title: a.title,
-            slug: a.slug,
-            summary: a.summary ?? null,
-            category: a.category,
-            tags: Array.isArray(a.tags) ? a.tags : [],
-            articlePublishedAt: a.articlePublishedAt ?? null,
-            project: a.project
-              ? {
-                  documentId: a.project.documentId,
-                  name: a.project.name,
-                  projectKey: a.project.projectKey,
-                }
-              : null,
-            authorMembership: a.authorMembership
-              ? sanitizeCompanyMembership(a.authorMembership)
-              : null,
-          })),
+          recentPublishedArticles: (kbArticles as any[]).map(formatKbLite),
         },
       },
     };

@@ -1,6 +1,4 @@
-import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
-import PortalAuthView from '@/components/PortalAuthView';
 import { getServerSessionUser } from '@/lib/auth';
 import { getDefaultPostAuthRoute } from '@/lib/format';
 
@@ -11,9 +9,5 @@ export default async function ManagerSignupPage() {
   if (user) {
     redirect(getDefaultPostAuthRoute(user));
   }
-  return (
-    <Suspense>
-      <PortalAuthView variant="manager-signup" />
-    </Suspense>
-  );
+  redirect('/manager/login');
 }

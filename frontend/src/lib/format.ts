@@ -124,9 +124,6 @@ export function isSafeHttpUrl(url?: string | null): boolean {
 
 export function getDefaultPostAuthRoute(user?: SanitizedUser | null): string {
   if (!user) return '/login';
-  if (user.company?.status === 'PENDING_ACTIVATION') {
-    return '/onboarding';
-  }
   const type = user.membership?.membershipType;
   if (type === 'PRIMARY_OWNER' || type === 'MANAGER') {
     return '/manager/dashboard';

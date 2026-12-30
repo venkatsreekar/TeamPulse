@@ -24,6 +24,9 @@ export interface CompanySummary {
   name: string;
   slug: string;
   status: CompanyStatus;
+  timezone?: string;
+  morningPlanDeadline?: string;
+  eodReportDeadline?: string;
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -260,12 +263,86 @@ export interface TaskIssueSummary {
   updatedAt: string | null;
 }
 
+export type ProjectIssueCategory =
+  | 'TECHNICAL'
+  | 'MISSING_INFO'
+  | 'ACCESS'
+  | 'EXTERNAL_DEPENDENCY'
+  | 'REQUIREMENT_CLARIFICATION'
+  | 'OTHER';
+
+export type ProjectIssueSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type ProjectIssueStatus = 'OPEN' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+
+export interface ProjectIssueCommentSummary {
+  documentId: string;
+  body: string;
+  isStatusEvent: boolean;
+  previousStatus: string | null;
+  nextStatus: string | null;
+  author: CompanyMembershipSummary | null;
+  createdAt: string | null;
+}
+
+export interface ProjectIssueSummary {
+  documentId: string;
+  title: string;
+  description: string;
+  category: ProjectIssueCategory;
+  severity: ProjectIssueSeverity;
+  status: ProjectIssueStatus;
+  resolutionSummary: string | null;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status?: ProjectStatus;
+  } | null;
+  reportedBy: CompanyMembershipSummary | null;
+  assignedTo: CompanyMembershipSummary | null;
+  resolvedBy: CompanyMembershipSummary | null;
+  commentsCount: number;
+  latestCommentAt?: string | null;
+  comments?: ProjectIssueCommentSummary[];
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface MissingDailyUpdateItem {
+  resourceMembership: CompanyMembershipSummary;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+  };
+  allocation: {
+    documentId: string;
+    responsibility: string;
+    plannedStartDate: string;
+    plannedEndDate: string;
+  };
+  updateStatus: 'MISSING' | 'DRAFT';
+  draftDocumentId: string | null;
+}
+
 export interface IssueNotificationSummary {
   documentId: string;
   eventType: 'ISSUE_REPORTED' | 'ISSUE_ASSIGNED' | 'ISSUE_COMMENTED' | 'ISSUE_STATUS_CHANGED';
   message: string;
   isRead: boolean;
   readAt: string | null;
+  projectIssue?: {
+    documentId: string;
+    title: string;
+    status: ProjectIssueStatus;
+    severity: ProjectIssueSeverity;
+    projectDocumentId: string | null;
+    projectName: string | null;
+    projectKey: string | null;
+  } | null;
   issue: {
     documentId: string;
     title: string;
@@ -494,6 +571,7 @@ export interface DailyLogSummary {
   completedWork: string;
   plannedWork: string;
   additionalNotes: string | null;
+  issuesOrAssistanceNeeded?: string | null;
   status: DailyLogStatus;
   submittedAt: string | null;
   isGeneral: boolean;
@@ -505,7 +583,7 @@ export interface DailyLogSummary {
     projectKey: string;
     status: ProjectStatus;
   } | null;
-  relatedAssignments: Array<{
+  relatedAssignments?: Array<{
     documentId: string;
     status: string;
     isCurrentFocus: boolean;
@@ -520,7 +598,7 @@ export interface DailyLogSummary {
       } | null;
     } | null;
   }>;
-  relatedDependencies: Array<{
+  relatedDependencies?: Array<{
     documentId: string;
     category: DependencyCategory;
     relationshipType: DependencyRelationshipType | null;
@@ -558,6 +636,17 @@ export type KbArticleCategory =
   | 'OTHER';
 
 export type KbArticleStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type KbResourceType = 'KT_DOC' | 'RECORDING_VIDEO' | 'NOTES';
+
+export interface KbAttachment {
+  id: number;
+  documentId: string | null;
+  name: string;
+  ext: string;
+  mime: string;
+  size: number;
+  url: string;
+}
 
 export interface KbArticleSummary {
   documentId: string;
@@ -568,12 +657,16 @@ export interface KbArticleSummary {
   category: KbArticleCategory;
   tags: string[];
   status: KbArticleStatus;
+  resourceType?: KbResourceType;
+  videoUrl?: string | null;
+  attachments?: KbAttachment[];
   articlePublishedAt: string | null;
   company: CompanySummary | null;
   project: {
     documentId: string;
     name: string;
     projectKey: string;
+    status?: ProjectStatus | null;
   } | null;
   authorMembership: CompanyMembershipSummary | null;
   relatedTask: {
@@ -1185,4 +1278,191 @@ export interface ProjectTrackingData {
     criticalCount: number;
   };
   taskIssues: TaskIssueSummary[];
+}
+
+// ============================================================
+// TeamPulse 2.0 — Two-Stage Daily Plans, Revisions, Follow-Ups
+// ============================================================
+
+export type PlanItemOutcome = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
+export type MorningStageStatus = 'PENDING' | 'SUBMITTED' | 'LATE';
+export type EodStageStatus = 'NOT_DUE' | 'AWAITING' | 'SUBMITTED' | 'LATE' | 'OVERDUE';
+export type FollowUpStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+
+export interface DailyPlanItemSummary {
+  documentId: string;
+  project: {
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+  } | null;
+  projectSnapshotName: string | null;
+  projectSnapshotKey: string | null;
+  plannedWork: string;
+  expectedOutcome: string | null;
+  notes: string | null;
+  outcome: PlanItemOutcome;
+  actualCompletedWork: string | null;
+  remainingWork: string | null;
+  blockerDetails: string | null;
+  nextSteps: string | null;
+  sortOrder: number;
+}
+
+export interface DailyPlanRevisionSummary {
+  documentId: string;
+  revisionType: string;
+  dailyPlanItemDocumentId: string | null;
+  previousPlannedWork: string | null;
+  newPlannedWork: string | null;
+  previousProjectName: string | null;
+  newProjectName: string | null;
+  reason: string | null;
+  changedBy: CompanyMembershipSummary | null;
+  changedAt: string | null;
+}
+
+export interface ManagerFollowUpSummary {
+  documentId: string;
+  title: string;
+  internalNote: string;
+  status: FollowUpStatus;
+  history: Array<{
+    action: string;
+    previousStatus?: string;
+    status: string;
+    note: string;
+    actorName: string;
+    actorDocumentId: string;
+    at: string;
+  }>;
+  dailyPlanDocumentId: string | null;
+  dailyPlanWorkingDate: string | null;
+  dailyPlanItem: {
+    documentId: string;
+    plannedWork: string;
+    projectName: string | null;
+  } | null;
+  resourceMembership: CompanyMembershipSummary | null;
+  createdByMembership: CompanyMembershipSummary | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface DailyPlanSummary {
+  documentId: string;
+  workingDate: string;
+  morningSubmittedAt: string | null;
+  eodSubmittedAt: string | null;
+  morningOnTime: boolean | null;
+  eodOnTime: boolean | null;
+  morningStatus: MorningStageStatus;
+  eodStatus: EodStageStatus;
+  overallOutcome: PlanItemOutcome;
+  revisionCount: number;
+  amendmentReason: string | null;
+  resourceMembership: CompanyMembershipSummary | null;
+  items: DailyPlanItemSummary[];
+  revisions: DailyPlanRevisionSummary[];
+  followUps?: ManagerFollowUpSummary[];
+}
+
+export interface DailyReminderSummary {
+  documentId: string;
+  workingDate: string;
+  reminderType: 'MORNING_PLAN' | 'EOD_REPORT';
+  title: string;
+  message: string;
+  linkHref: string;
+  sentAt: string | null;
+  deliveryStatus: 'IN_APP_SENT' | 'DISMISSED' | 'COMPLETED';
+  readAt: string | null;
+  resourceMembership: CompanyMembershipSummary | null;
+}
+
+export interface ManagerRosterRow {
+  resourceMembership: CompanyMembershipSummary;
+  workingDate: string;
+  assignedProjects: Array<{
+    documentId: string;
+    name: string;
+    projectKey: string;
+    status: ProjectStatus;
+    responsibility: string;
+  }>;
+  hasNoAssignment: boolean;
+  morningStatus: MorningStageStatus;
+  morningSubmittedAt: string | null;
+  morningOnTime: boolean | null;
+  eodStatus: EodStageStatus;
+  eodSubmittedAt: string | null;
+  eodOnTime: boolean | null;
+  workOutcome: PlanItemOutcome;
+  plannedWorkPreview: string | null;
+  itemsCount: number;
+  items: DailyPlanItemSummary[];
+  revisionCount: number;
+  blockedCount: number;
+  openFollowUpsCount: number;
+  dailyPlanDocumentId: string | null;
+  legacyUpdatesCount: number;
+}
+
+export interface WeeklySummaryData {
+  weekStart: string;
+  weekEnd: string;
+  timeZone: string;
+  submissionOverview: {
+    totalActiveResources: number;
+    workingDaysElapsed: number;
+    morningPlansSubmitted: number;
+    eodReportsSubmitted: number;
+    missingSubmissions: number;
+    onTimeSubmissions: number;
+    lateSubmissions: number;
+  };
+  outcomeOverview: {
+    completedItems: number;
+    inProgressItems: number;
+    blockedItems: number;
+    notStartedItems: number;
+  };
+  resourceSummaries: Array<{
+    resourceMembership: CompanyMembershipSummary;
+    assignedProjects: Array<{ documentId: string; name: string; projectKey: string }>;
+    plannedItems: number;
+    completedItems: number;
+    incompleteItems: number;
+    blockedItems: number;
+    missingDailySubmissions: number;
+    openFollowUps: number;
+    plans: Array<{
+      documentId: string;
+      workingDate: string;
+      morningSubmittedAt: string | null;
+      eodSubmittedAt: string | null;
+    }>;
+  }>;
+  projectSummaries: Array<{
+    documentId: string | null;
+    name: string;
+    projectKey: string;
+    participatingResourcesCount: number;
+    plannedItems: number;
+    completedItems: number;
+    inProgressItems: number;
+    blockedItems: number;
+  }>;
+  blockers: Array<{
+    itemDocumentId: string;
+    dailyPlanDocumentId: string;
+    workingDate: string;
+    blockerDetails: string;
+    plannedWork: string;
+    resource: CompanyMembershipSummary | null;
+    projectName: string;
+    projectKey: string;
+    hasFollowUp: boolean;
+  }>;
 }

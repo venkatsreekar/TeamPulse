@@ -9,11 +9,7 @@ export const ALLOCATION_STATUSES = [
 ] as const;
 export type AllocationStatus = (typeof ALLOCATION_STATUSES)[number];
 
-export const CAPACITY_COUNTED_STATUSES: readonly AllocationStatus[] = [
-  'PLANNED',
-  'ACTIVE',
-  'ON_HOLD',
-];
+export const CAPACITY_COUNTED_STATUSES: readonly AllocationStatus[] = ['PLANNED', 'ACTIVE'];
 
 export interface AllocationIntervalLike {
   id?: number;
@@ -23,95 +19,34 @@ export interface AllocationIntervalLike {
   projectName?: string | null;
   projectKey?: string | null;
   responsibility?: string;
-  allocationPercent?: number;
-  status: string;
+  status: AllocationStatus | string;
   plannedStartDate: string;
   plannedEndDate: string;
 }
 
-export function intervalsOverlap(
-  startA: string,
-  endA: string,
-  startB: string,
-  endB: string
-): boolean {
-  return startA <= endB && endA >= startB;
-}
-
 /**
- * Computes the peak overlapping allocation percentage within [windowStart, windowEnd]
- * using a sweep-line over all PLANNED/ACTIVE/ON_HOLD allocations.
+ * Returns true if two inclusive [start, end] YYYY-MM-DD intervals overlap.
  */
-export function computeOverlappingCapacity(
-  allocations: AllocationIntervalLike[],
-  windowStart: string,
-  windowEnd: string,
-  excludeAllocationId?: number
-) {
-  const overlapping = allocations.filter((a) => {
-    if (excludeAllocationId !== undefined && Number(a.id) === Number(excludeAllocationId)) {
-      return false;
-    }
-    if (!CAPACITY_COUNTED_STATUSES.includes(a.status as AllocationStatus)) {
-      return false;
-    }
-    return intervalsOverlap(a.plannedStartDate, a.plannedEndDate, windowStart, windowEnd);
-  });
-
-  if (overlapping.length === 0) {
-    return {
-      overlappingAllocations: [] as AllocationIntervalLike[],
-      peakAllocatedPercent: 0,
-      remainingCapacityPercent: 100,
-    };
-  }
-
-  // Sweep-line across clipped [max(a.start, windowStart), min(a.end, windowEnd)]
-  const events: Array<{ date: string; type: number; delta: number }> = [];
-  for (const a of overlapping) {
-    const start = a.plannedStartDate < windowStart ? windowStart : a.plannedStartDate;
-    const end = a.plannedEndDate > windowEnd ? windowEnd : a.plannedEndDate;
-    events.push({ date: start, type: 0, delta: Number(a.allocationPercent) });
-    events.push({ date: end, type: 1, delta: -Number(a.allocationPercent) });
-  }
-
-  // Process starts (type 0) before ends (type 1) on the same date (inclusive endpoints)
-  events.sort((x, y) => {
-    if (x.date !== y.date) return x.date < y.date ? -1 : 1;
-    return x.type - y.type;
-  });
-
-  let current = 0;
-  let peak = 0;
-  for (const ev of events) {
-    current += ev.delta;
-    if (current > peak) {
-      peak = current;
-    }
-  }
-
-  return {
-    overlappingAllocations: overlapping,
-    peakAllocatedPercent: peak,
-    remainingCapacityPercent: Math.max(0, 100 - peak),
-  };
+export function intervalsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
+  return aStart <= bEnd && bStart <= aEnd;
 }
 
 /**
- * Computes current (today in Asia/Kolkata) and upcoming capacity summary for a Resource.
+ * Computes current (today in Asia/Kolkata) and upcoming assignment summary for a Resource.
+ * Pure count-based tracking with zero percentage or capacity calculations.
  */
 export function buildResourceAvailabilitySummary(allocations: AllocationIntervalLike[]) {
   const today = getAsiaKolkataDateString();
 
-  const activeProjects = allocations.filter(
+  const currentAllocations = allocations.filter(
     (a) =>
-      a.status === 'ACTIVE' &&
+      CAPACITY_COUNTED_STATUSES.includes(a.status as AllocationStatus) &&
       intervalsOverlap(a.plannedStartDate, a.plannedEndDate, today, today)
   );
 
   const upcomingAllocations = allocations.filter(
     (a) =>
-      (a.status === 'PLANNED' || a.status === 'ACTIVE' || a.status === 'ON_HOLD') &&
+      CAPACITY_COUNTED_STATUSES.includes(a.status as AllocationStatus) &&
       a.plannedStartDate > today
   );
 
@@ -120,8 +55,10 @@ export function buildResourceAvailabilitySummary(allocations: AllocationInterval
 
   return {
     asOfDate: today,
-    currentAllocationsCount: activeProjects.length,
-    activeProjectsCount: activeProjects.length,
+    currentAllocationsCount: currentAllocations.length,
+    activeProjectsCount: new Set(
+      currentAllocations.map((a) => a.projectDocumentId ?? a.projectId ?? a.documentId)
+    ).size,
     upcomingAllocationsCount: upcomingAllocations.length,
     completedAssignmentsCount: completedAssignments.length,
     cancelledAssignmentsCount: cancelledAssignments.length,

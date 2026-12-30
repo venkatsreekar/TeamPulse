@@ -11,6 +11,17 @@ function sanitizeNotification(n: any) {
     message: String(n.message ?? ''),
     isRead: Boolean(n.isRead),
     readAt: n.readAt ?? null,
+    projectIssue: n.projectIssue
+      ? {
+          documentId: n.projectIssue.documentId,
+          title: n.projectIssue.title,
+          status: n.projectIssue.status,
+          severity: n.projectIssue.severity,
+          projectDocumentId: n.projectIssue.project?.documentId ?? null,
+          projectName: n.projectIssue.project?.name ?? null,
+          projectKey: n.projectIssue.project?.projectKey ?? null,
+        }
+      : null,
     issue: n.issue
       ? {
           documentId: n.issue.documentId,
@@ -36,6 +47,11 @@ export default {
         recipientMembership: { id: actorMembership.id },
       },
       populate: {
+        projectIssue: {
+          populate: {
+            project: true,
+          },
+        },
         issue: {
           populate: {
             project: true,
@@ -78,6 +94,11 @@ export default {
         readAt: existing.readAt ?? new Date().toISOString(),
       },
       populate: {
+        projectIssue: {
+          populate: {
+            project: true,
+          },
+        },
         issue: {
           populate: {
             project: true,

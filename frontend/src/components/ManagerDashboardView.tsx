@@ -1,905 +1,745 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
-import { formatTimestamp } from '@/lib/format';
-import type { ManagerDashboardData, V2TaskStatus } from '@/types/teampulse';
-import { RoleIconBadge } from './Badges';
-import { TaskScheduleBadge } from './TaskScheduleBadge';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatCalendarDate, formatTimestamp } from '@/lib/format';
 
-function getErrorMessage(json: unknown, fallback: string): string {
-  const data = json as { error?: string | { message?: string } } | null;
-  if (typeof data?.error === 'string' && data.error) return data.error;
-  if (data?.error && typeof data.error === 'object' && typeof data.error.message === 'string' && data.error.message) {
-    return data.error.message;
-  }
-  return fallback;
+interface SimplifiedManagerDashboard {
+  asOfDate: string;
+  workspaceOverview: {
+    company: { documentId: string; name: string; slug: string; status: string } | null;
+    activeResourcesCount: number;
+    inactiveResourcesCount: number;
+    activeProjectsCount: number;
+    completedProjectsCount: number;
+    onHoldProjectsCount: number;
+    planningProjectsCount: number;
+  };
+  projectOverview: {
+    totalProjects: number;
+    items: Array<{
+      documentId: string;
+      name: string;
+      projectKey: string;
+      status: string;
+      priority: string;
+      plannedStartDate: string | null;
+      targetEndDate: string | null;
+      assignedResourcesCount: number;
+      openIssuesCount: number;
+      latestActivityAt: string | null;
+    }>;
+  };
+  dailyUpdatesOverview: {
+    submittedTodayTotal: number;
+    submittedTodayGeneralCount: number;
+    submittedTodayProjectCount: number;
+    expectedProjectUpdatesCount: number;
+    missingUpdatesCount: number;
+    missingUpdates: Array<{
+      resourceMembership: { documentId: string | null; displayName: string };
+      project: { documentId: string; name: string; projectKey: string };
+      updateStatus: 'MISSING' | 'DRAFT';
+    }>;
+    recentUpdates: Array<{
+      documentId: string;
+      updateDate: string;
+      completedWork: string;
+      plannedWork: string;
+      issuesOrAssistanceNeeded: string | null;
+      submittedAt: string | null;
+      isGeneral: boolean;
+      resourceMembership: { displayName: string } | null;
+      project: { documentId: string; name: string; projectKey: string } | null;
+    }>;
+  };
+  projectIssuesOverview: {
+    counts: {
+      total: number;
+      open: number;
+      acknowledged: number;
+      inProgress: number;
+      resolved: number;
+      closed: number;
+      highOrCriticalOpen: number;
+    };
+    recentIssues: Array<{
+      documentId: string;
+      title: string;
+      severity: string;
+      status: string;
+      createdAt: string | null;
+      project: { documentId: string; name: string; projectKey: string } | null;
+      reportedBy: { displayName: string } | null;
+    }>;
+  };
+  recentActivity: Array<{
+    id: string;
+    type: string;
+    timestamp: string;
+    actorName: string;
+    summary: string;
+    href: string;
+  }>;
+}
+
+const ISSUE_STATUS_BADGE: Record<string, string> = {
+  OPEN: 'bg-rose-50 text-rose-700 border-rose-200',
+  ACKNOWLEDGED: 'bg-amber-50 text-amber-800 border-amber-200',
+  IN_PROGRESS: 'bg-sky-50 text-sky-700 border-sky-200',
+  RESOLVED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  CLOSED: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+
+function friendlyStatus(status: string) {
+  return status.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase());
+}
+
+const STATUS_STYLE: Record<string, { label: string; pill: string; dot: string }> = {
+  PLANNING: {
+    label: 'Planning',
+    pill: 'bg-blue-50 text-blue-700',
+    dot: 'bg-blue-500',
+  },
+  ACTIVE: {
+    label: 'Active',
+    pill: 'bg-emerald-50 text-emerald-700',
+    dot: 'bg-emerald-500',
+  },
+  COMPLETED: {
+    label: 'Completed',
+    pill: 'bg-violet-50 text-violet-700',
+    dot: 'bg-violet-500',
+  },
+  ON_HOLD: {
+    label: 'On hold',
+    pill: 'bg-amber-50 text-amber-700',
+    dot: 'bg-amber-500',
+  },
+  ARCHIVED: {
+    label: 'Archived',
+    pill: 'bg-slate-100 text-slate-600',
+    dot: 'bg-slate-400',
+  },
+};
+
+function getInitials(text: string): string {
+  const parts = text.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'PR';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
 function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-label="Loading dashboard">
-      <div className="h-20 animate-pulse rounded-xl border border-slate-200 bg-white" />
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
+      <div className="h-32 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />
         ))}
       </div>
-      <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="h-56 animate-pulse rounded-xl border border-slate-200 bg-white" />
-        <div className="h-56 animate-pulse rounded-xl border border-slate-200 bg-white" />
-      </div>
+      <div className="h-64 animate-pulse rounded-3xl border border-slate-200 bg-white" />
     </div>
   );
 }
 
 export default function ManagerDashboardView() {
-  const [data, setData] = useState<ManagerDashboardData | null>(null);
+  const [data, setData] = useState<SimplifiedManagerDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [sortOrder, setSortOrder] = useState<'recent' | 'name' | 'issues'>('recent');
+  const [teamActivityTab, setTeamActivityTab] = useState<'updates' | 'issues'>('updates');
 
-  const [cwProjectFilter, setCwProjectFilter] = useState('');
-  const [cwResourceFilter, setCwResourceFilter] = useState('');
-  const [cwStatusFilter, setCwStatusFilter] = useState<'' | V2TaskStatus>('');
-  const [cwFocusFilter, setCwFocusFilter] = useState<'ALL' | 'SELECTED' | 'NONE'>('ALL');
-
-  const fetchDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/dashboard/manager', { cache: 'no-store' });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(getErrorMessage(json, 'Unable to load Manager dashboard'));
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.data) {
+        throw new Error(
+          typeof json.error === 'string'
+            ? json.error
+            : json.error?.message || 'Unable to load dashboard'
+        );
       }
-      setData(json.data as ManagerDashboardData);
+      setData(json.data as SimplifiedManagerDashboard);
     } catch (err) {
       setData(null);
-      setError(err instanceof Error ? err.message : 'Unable to load Manager dashboard');
+      setError(err instanceof Error ? err.message : 'Unable to load dashboard');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    fetch('/api/dashboard/manager', { cache: 'no-store' })
-      .then(async (res) => {
-        const json = await res.json();
-        if (!res.ok) {
-          throw new Error(getErrorMessage(json, 'Unable to load Manager dashboard'));
-        }
-        return json.data as ManagerDashboardData;
-      })
-      .then((payload) => {
-        if (!active) return;
-        setData(payload);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setData(null);
-        setError(err instanceof Error ? err.message : 'Unable to load Manager dashboard');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    void Promise.resolve().then(() => loadDashboard());
+  }, [loadDashboard]);
 
-  if (loading) {
-    return <DashboardSkeleton />;
-  }
+  const filteredProjects = useMemo(() => {
+    const items = data?.projectOverview?.items ?? [];
+    const filtered = statusFilter ? items.filter((p) => p.status === statusFilter) : items;
+    const sorted = [...filtered];
+    if (sortOrder === 'name') {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortOrder === 'issues') {
+      sorted.sort((a, b) => b.openIssuesCount - a.openIssuesCount);
+    } else {
+      sorted.sort((a, b) => {
+        const tA = a.latestActivityAt ? new Date(a.latestActivityAt).getTime() : 0;
+        const tB = b.latestActivityAt ? new Date(b.latestActivityAt).getTime() : 0;
+        return tB - tA;
+      });
+    }
+    return sorted;
+  }, [data?.projectOverview?.items, statusFilter, sortOrder]);
+
+  const dedupedUpdates = useMemo(() => {
+    const raw = data?.dailyUpdatesOverview?.recentUpdates ?? [];
+    return Array.from(
+      new Map(raw.filter((u) => Boolean(u.documentId)).map((u) => [u.documentId, u])).values()
+    );
+  }, [data?.dailyUpdatesOverview?.recentUpdates]);
+
+  const dedupedIssues = useMemo(() => {
+    const raw = data?.projectIssuesOverview?.recentIssues ?? [];
+    return Array.from(
+      new Map(raw.filter((i) => Boolean(i.documentId)).map((i) => [i.documentId, i])).values()
+    );
+  }, [data?.projectIssuesOverview?.recentIssues]);
+
+  if (loading) return <DashboardSkeleton />;
 
   if (error || !data) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-rose-800">
-        <h2 className="text-base font-semibold">Dashboard Data Unavailable</h2>
-        <p className="mt-1 text-sm">{error || 'No data available.'}</p>
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800">
+        <h2 className="text-base font-semibold">We couldn&apos;t load your dashboard</h2>
+        <p className="mt-1 text-sm">{error || 'Please try again in a moment.'}</p>
         <button
           type="button"
-          onClick={() => void fetchDashboard()}
-          className="mt-4 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+          onClick={() => void loadDashboard()}
+          className="mt-4 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
         >
-          Retry
+          Try Again
         </button>
       </div>
     );
   }
 
   const {
-    role,
     asOfDate,
-    companyOverview,
-    ownerSection,
+    workspaceOverview,
     projectOverview,
-    resourceOverview,
-    taskDependencyOverview,
-    currentWork,
     dailyUpdatesOverview,
+    projectIssuesOverview,
+    recentActivity,
   } = data;
 
-  const isPrimaryOwner = role === 'PRIMARY_OWNER' && ownerSection !== null;
-
-  const totalAllTasks =
-    taskDependencyOverview.tasksByStatus.TODO +
-    taskDependencyOverview.tasksByStatus.IN_PROGRESS +
-    (taskDependencyOverview.tasksByStatus.BLOCKED ?? 0) +
-    taskDependencyOverview.tasksByStatus.IN_REVIEW +
-    taskDependencyOverview.tasksByStatus.COMPLETED +
-    taskDependencyOverview.tasksByStatus.CANCELLED;
-
-  const filteredCurrentWork = currentWork.filter((cw) => {
-    if (cwProjectFilter && cw.project?.documentId !== cwProjectFilter) return false;
-    if (cwResourceFilter && cw.resource?.documentId !== cwResourceFilter) return false;
-    if (cwFocusFilter === 'SELECTED' && !cw.currentFocusTask) return false;
-    if (cwFocusFilter === 'NONE' && cw.currentFocusTask) return false;
-    if (cwStatusFilter) {
-      const hasFocusWithStatus = cw.currentFocusTask?.status === cwStatusFilter;
-      const hasOtherWithStatus = cw.otherAssignedTasks.some((t) => t.status === cwStatusFilter);
-      if (!hasFocusWithStatus && !hasOtherWithStatus) return false;
-    }
-    return true;
-  });
-
-  const cwProjects = Array.from(
-    new Map(
-      currentWork
-        .filter((cw) => cw.project)
-        .map((cw) => [cw.project!.documentId, cw.project!])
-    ).values()
-  );
-
-  const cwResources = Array.from(
-    new Map(
-      currentWork
-        .filter((cw) => cw.resource?.documentId)
-        .map((cw) => [cw.resource!.documentId, cw.resource!])
-    ).values()
-  );
+  const totalOpenIssues =
+    projectIssuesOverview.counts.open +
+    projectIssuesOverview.counts.acknowledged +
+    projectIssuesOverview.counts.inProgress;
 
   return (
     <div className="space-y-6">
-      {/* Header / Company Overview */}
-      <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-white via-indigo-50/40 to-sky-50/40 p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* Friendly Hero + Quick Actions */}
+      <section className="rounded-3xl border border-blue-100 bg-gradient-to-br from-white via-blue-50/50 to-indigo-50/40 p-6 shadow-sm">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                {companyOverview.company?.name || 'Company Workspace'}
-              </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {companyOverview.company?.status || 'ACTIVE'}
-              </span>
-              <span className="rounded-full bg-indigo-100/80 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                {isPrimaryOwner ? 'Primary Owner' : 'Manager'}
-              </span>
-            </div>
-            <p className="text-xs font-medium text-slate-500">
-              {asOfDate} (IST) • {companyOverview.activeTeamCount} Teams •{' '}
-              {companyOverview.activeManagerCount} Managers • {companyOverview.activeProjectCount} Active Projects
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100/80 px-3 py-1 text-[11px] font-semibold text-blue-700">
+              Manager Home • {asOfDate}
+            </span>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              {workspaceOverview.company?.name || 'Team Pulse'}
+            </h1>
+            <p className="max-w-xl text-sm text-slate-600">
+              Everything your team is working on — projects, team members, daily updates, and reported problems — in one simple place.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+
+          <div className="flex flex-wrap gap-2.5">
             <Link
               href="/manager/projects"
-              className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
             >
-              Projects
+              + New Project
             </Link>
             <Link
-              href="/manager/tasks"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+              href="/manager/resources"
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-blue-300 hover:bg-blue-50/40"
             >
-              Tasks
+              + Invite Member
             </Link>
             <button
               type="button"
-              onClick={() => void fetchDashboard()}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              onClick={() => void loadDashboard()}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
               Refresh
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Primary Owner Only: Subscription & Ownership */}
-      {isPrimaryOwner && ownerSection && (
-        <section
-          aria-label="Owner Governance & Subscription"
-          className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-5 shadow-sm"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Primary Owner: Subscription, Billing &amp; Ownership
-              </h2>
-              <p className="text-xs text-slate-600">
-                Restricted to Primary Owner accounts. Managers cannot view billing or ownership controls.
-              </p>
-            </div>
-            <Link
-              href="/company"
-              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-            >
-              Manage Plan &amp; Ownership
-            </Link>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Subscription Plan
-              </p>
-              {ownerSection.subscription ? (
-                <>
-                  <p className="mt-1 text-lg font-bold text-slate-900">
-                    {ownerSection.subscription.planName}
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    {ownerSection.subscription.planCode} • {ownerSection.subscription.billingCycle} •{' '}
-                    <span className="font-semibold text-emerald-700">
-                      {ownerSection.subscription.status}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {ownerSection.subscription.expiryDate
-                      ? `Expires: ${ownerSection.subscription.expiryDate.slice(0, 10)}`
-                      : 'No expiry set'}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-2 text-xs text-slate-500">No active subscription record</p>
-              )}
-            </div>
-
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Demo Billing History
-              </p>
-              {ownerSection.recentTransactions.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">No payment transactions recorded.</p>
-              ) : (
-                <ul className="mt-2 space-y-1.5 text-xs">
-                  {ownerSection.recentTransactions.slice(0, 3).map((txn) => (
-                    <li key={txn.documentId} className="flex items-center justify-between gap-2">
-                      <span className="truncate font-mono text-slate-700">{txn.transactionRef}</span>
-                      <span className="shrink-0 font-semibold text-slate-900">
-                        {txn.currency} {txn.amount} ({txn.status})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Ownership Transfer Status
-              </p>
-              {ownerSection.pendingOwnershipTransfers.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">No pending ownership transfer requests.</p>
-              ) : (
-                <ul className="mt-2 space-y-1.5 text-xs">
-                  {ownerSection.pendingOwnershipTransfers.map((tr) => (
-                    <li key={tr.documentId} className="rounded bg-amber-50 p-2 text-amber-900">
-                      Pending transfer to{' '}
-                      <strong>{tr.toMembership?.displayName || 'Manager'}</strong>
-                      {tr.expiresAt ? ` (expires ${tr.expiresAt.slice(0, 10)})` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Key Overview Statistics */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Link
-          href="/manager/projects"
-          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
-        >
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Projects
-            </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-              {companyOverview.activeProjectCount}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {companyOverview.activeProjectCount} active of {projectOverview.totalProjects}
-            </p>
-          </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-          </span>
-        </Link>
-
+      {/* 4 Clear Summary Cards */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/manager/resources"
-          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md"
+          className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
         >
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Resources
-            </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-              {resourceOverview.totalActiveResources}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {resourceOverview.resourcesWithActiveAllocations} on active projects
-            </p>
-          </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 transition group-hover:bg-sky-600 group-hover:text-white">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-          </span>
+          <p className="text-xs font-semibold text-slate-500">Team Members</p>
+          <p className="mt-2 text-3xl font-bold text-slate-900">
+            {workspaceOverview.activeResourcesCount}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 group-hover:text-blue-600">
+            {workspaceOverview.inactiveResourcesCount > 0
+              ? `${workspaceOverview.inactiveResourcesCount} inactive • Manage team →`
+              : 'View or invite members →'}
+          </p>
         </Link>
 
         <Link
-          href="/manager/tasks"
-          className="group flex items-start justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+          href="/manager/projects"
+          className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
         >
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Tasks Done
-            </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-emerald-700">
-              {taskDependencyOverview.completedTasks}
-              <span className="ml-1 text-base font-medium text-slate-400">
-                / {taskDependencyOverview.totalActiveTasks + taskDependencyOverview.completedTasks}
-              </span>
-            </p>
-            <p className="mt-1 text-xs font-medium text-rose-600">
-              {taskDependencyOverview.overdueTasksCount} overdue right now
-            </p>
-          </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-600 group-hover:text-white">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-          </span>
+          <p className="text-xs font-semibold text-slate-500">Active Projects</p>
+          <p className="mt-2 text-3xl font-bold text-emerald-700">
+            {workspaceOverview.activeProjectsCount}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 group-hover:text-emerald-700">
+            {workspaceOverview.completedProjectsCount} done • {workspaceOverview.onHoldProjectsCount} paused →
+          </p>
         </Link>
 
         <Link
-          href="/manager/tasks"
-          className="group flex items-start justify-between rounded-2xl border border-rose-200/70 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md"
+          href="/manager/daily-updates"
+          className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md"
         >
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-rose-600">
-              Needs Attention
-            </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-rose-700">
-              {taskDependencyOverview.criticalDependenciesCount +
-                taskDependencyOverview.delayedDependenciesCount +
-                (taskDependencyOverview.tasksByStatus.BLOCKED ?? 0)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {taskDependencyOverview.tasksByStatus.BLOCKED ?? 0} blocked •{' '}
-              {taskDependencyOverview.criticalDependenciesCount} critical •{' '}
-              {taskDependencyOverview.delayedDependenciesCount} delayed
-            </p>
-          </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover:bg-rose-600 group-hover:text-white">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
-          </span>
+          <p className="text-xs font-semibold text-slate-500">Today&apos;s Updates</p>
+          <p className="mt-2 text-3xl font-bold text-slate-900">
+            {dailyUpdatesOverview.submittedTodayTotal}
+          </p>
+          <p
+            className={`mt-1 text-xs font-medium ${
+              dailyUpdatesOverview.missingUpdatesCount > 0
+                ? 'text-amber-700'
+                : 'text-emerald-700'
+            }`}
+          >
+            {dailyUpdatesOverview.missingUpdatesCount > 0
+              ? `${dailyUpdatesOverview.missingUpdatesCount} still missing today →`
+              : 'All expected updates in →'}
+          </p>
         </Link>
-      </div>
 
-      {/* Task & Project Distribution Visual Bars */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Project Portfolio Status</h2>
-          <div className="mt-3 space-y-2.5 text-xs">
-            {(
-              [
-                ['ACTIVE', 'bg-emerald-500'],
-                ['PLANNING', 'bg-sky-500'],
-                ['ON_HOLD', 'bg-amber-500'],
-                ['COMPLETED', 'bg-indigo-500'],
-                ['ARCHIVED', 'bg-slate-400'],
-              ] as const
-            ).map(([status, color]) => {
-              const count = projectOverview.countsByStatus[status] ?? 0;
-              const pct =
-                projectOverview.totalProjects > 0
-                  ? Math.round((count / projectOverview.totalProjects) * 100)
-                  : 0;
-              return (
-                <div key={status} className="space-y-1">
-                  <div className="flex justify-between text-slate-700">
-                    <span>{status}</span>
-                    <span className="font-medium">{count}</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <Link
+          href="/manager/issues"
+          className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-rose-300 hover:shadow-md"
+        >
+          <p className="text-xs font-semibold text-slate-500">Open Issues</p>
+          <p className={`mt-2 text-3xl font-bold ${totalOpenIssues > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+            {totalOpenIssues}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 group-hover:text-rose-600">
+            {projectIssuesOverview.counts.highOrCriticalOpen > 0
+              ? `${projectIssuesOverview.counts.highOrCriticalOpen} urgent • Review now →`
+              : 'No urgent blockers →'}
+          </p>
+        </Link>
+      </section>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-semibold text-slate-900">Task Status Breakdown</h2>
-          <div className="mt-3 space-y-2.5 text-xs">
-            {(
-              [
-                ['IN_PROGRESS', 'bg-indigo-500'],
-                ['BLOCKED', 'bg-rose-500'],
-                ['TODO', 'bg-slate-500'],
-                ['IN_REVIEW', 'bg-amber-500'],
-                ['COMPLETED', 'bg-emerald-500'],
-                ['CANCELLED', 'bg-slate-300'],
-              ] as const
-            ).map(([status, color]) => {
-              const count = taskDependencyOverview.tasksByStatus[status] ?? 0;
-              const pct = totalAllTasks > 0 ? Math.round((count / totalAllTasks) * 100) : 0;
-              return (
-                <div key={status} className="space-y-1">
-                  <div className="flex justify-between text-slate-700">
-                    <span>{status}</span>
-                    <span className="font-medium">{count}</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Current Work — Essential Requirement */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Projects Table + Needs Attention + Recent Activity */}
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Current Work Across Projects
-            </h2>
-            <p className="text-xs text-slate-600">
-              Shows each Resource&apos;s active Current Focus task per project allocation (derived from validated TaskAssignment focus state).
-            </p>
+            <h2 className="text-lg font-bold tracking-tight text-slate-900">Projects</h2>
+            <p className="text-xs text-slate-500">Current work across your workspace</p>
           </div>
-          <Link
-            href="/manager/tasks"
-            className="text-xs font-medium text-indigo-600 hover:underline"
-          >
-            Open Task Board &rarr;
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Filter projects by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs focus:border-indigo-400 focus:outline-none"
+            >
+              <option value="">All statuses</option>
+              <option value="PLANNING">Planning</option>
+              <option value="ACTIVE">Active</option>
+              <option value="ON_HOLD">On hold</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+
+            <select
+              aria-label="Sort projects"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as 'recent' | 'name' | 'issues')}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs focus:border-indigo-400 focus:outline-none"
+            >
+              <option value="recent">Sort: Recently updated</option>
+              <option value="name">Sort: Name (A-Z)</option>
+              <option value="issues">Sort: Open issues</option>
+            </select>
+          </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <select
-            aria-label="Filter Current Work by Project"
-            value={cwProjectFilter}
-            onChange={(e) => setCwProjectFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
-          >
-            <option value="">All Projects</option>
-            {cwProjects.map((p) => (
-              <option key={p.documentId} value={p.documentId}>
-                {p.projectKey} — {p.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter Current Work by Resource"
-            value={cwResourceFilter}
-            onChange={(e) => setCwResourceFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
-          >
-            <option value="">All Resources</option>
-            {cwResources.map((r) => (
-              <option key={r.documentId} value={r.documentId}>
-                {r.displayName || r.user?.email || r.documentId}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter Current Work by Task Status"
-            value={cwStatusFilter}
-            onChange={(e) => setCwStatusFilter(e.target.value as '' | V2TaskStatus)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
-          >
-            <option value="">All Task Statuses</option>
-            <option value="IN_PROGRESS">IN_PROGRESS</option>
-            <option value="BLOCKED">BLOCKED</option>
-            <option value="TODO">TODO</option>
-            <option value="IN_REVIEW">IN_REVIEW</option>
-          </select>
-
-          <select
-            aria-label="Filter by Current Focus Selection"
-            value={cwFocusFilter}
-            onChange={(e) => setCwFocusFilter(e.target.value as 'ALL' | 'SELECTED' | 'NONE')}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
-          >
-            <option value="ALL">Focus: All Entries</option>
-            <option value="SELECTED">Focus Selected Only</option>
-            <option value="NONE">No Current Focus Selected</option>
-          </select>
-        </div>
-
-        {filteredCurrentWork.length === 0 ? (
-          <div className="mt-4 rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-            No matching Resource project allocations found.
-          </div>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {filteredCurrentWork.map((cw, idx) => (
-              <div
-                key={`${cw.resource?.documentId}-${cw.project?.documentId}-${idx}`}
-                className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 transition duration-150 hover:border-indigo-300 hover:bg-white hover:shadow-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <Link
-                      href={cw.resource?.documentId ? `/manager/resources/${cw.resource.documentId}` : '/manager/resources'}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 hover:text-indigo-600"
-                    >
-                      <RoleIconBadge membershipType="RESOURCE" size="xs" />
-                      <span>{cw.resource?.displayName || cw.resource?.user?.email || 'Resource'}</span>
-                    </Link>
-                    <p className="text-xs text-slate-600">
-                      {cw.project ? `${cw.project.projectKey} — ${cw.project.name}` : 'Project'} •{' '}
-                      {cw.responsibility}
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
-                    {cw.allocationStatus}
-                  </span>
-                </div>
-
-                <div className="mt-3 rounded-md border border-slate-200 bg-white p-3">
-                  {cw.currentFocusTask ? (
-                    <>
-                      <div className="flex items-center justify-between gap-2">
-                        <Link
-                          href={`/manager/tasks/${cw.currentFocusTask.taskDocumentId}`}
-                          className="text-xs font-semibold text-indigo-700 hover:underline"
-                        >
-                          Focus: {cw.currentFocusTask.title}
-                        </Link>
-                        <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                          {cw.currentFocusTask.status}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Last updated:{' '}
-                        {formatTimestamp(
-                          cw.currentFocusTask.updatedAt || cw.lastActivityAt
-                        )}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-xs font-medium text-slate-500">No current task selected</p>
-                  )}
-
-                  {cw.otherAssignedTasks.length > 0 && (
-                    <div className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
-                      Other assigned:{' '}
-                      {cw.otherAssignedTasks.slice(0, 3).map((t, tIdx) => (
-                        <span key={t.assignmentDocumentId}>
-                          {tIdx > 0 ? ', ' : ''}
-                          <Link
-                            href={`/manager/tasks/${t.taskDocumentId}`}
-                            className="hover:text-indigo-600 hover:underline"
-                          >
-                            {t.title} ({t.status})
-                          </Link>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          {/* Left: Projects Table Card */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-8">
+            {filteredProjects.length === 0 ? (
+              <div className="p-10 text-center">
+                <p className="text-sm font-semibold text-slate-800">No projects match this filter</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Start by creating a project or clearing the status filter.
+                </p>
+                <Link
+                  href="/manager/projects"
+                  className="mt-4 inline-flex rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  + New Project
+                </Link>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Project Progress */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-900">Project Progress</h2>
-          <Link
-            href="/manager/projects"
-            className="text-xs font-medium text-indigo-600 hover:underline"
-          >
-            All Projects &rarr;
-          </Link>
-        </div>
-
-        {projectOverview.items.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-500">No projects created yet.</p>
-        ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="text-slate-500">
-                <tr>
-                  <th className="py-2 pr-4 font-semibold">Project</th>
-                  <th className="py-2 pr-4 font-semibold">Status / Priority</th>
-                  <th className="py-2 pr-4 font-semibold">Planned Dates</th>
-                  <th className="py-2 pr-4 font-semibold">Tasks &amp; Progress</th>
-                  <th className="py-2 pr-4 font-semibold">Dependencies</th>
-                  <th className="py-2 font-semibold">Managers</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {projectOverview.items.map((p) => (
-                  <tr key={p.documentId}>
-                    <td className="py-3 pr-4">
-                      <Link
-                        href={`/manager/projects/${p.documentId}`}
-                        className="font-semibold text-slate-900 hover:text-indigo-600"
-                      >
-                        {p.projectKey} — {p.name}
-                      </Link>
-                      {p.overdueTaskCount > 0 && (
-                        <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
-                          {p.overdueTaskCount} overdue
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span className="font-medium">{p.status}</span> • {p.priority}
-                    </td>
-                    <td className="py-3 pr-4 whitespace-nowrap">
-                      {p.plannedStartDate || '—'} &rarr; {p.targetEndDate || '—'}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span className="font-semibold text-slate-800">
-                        {p.completedTaskCount} / {p.totalTaskCount} tasks completed
-                      </span>
-                      {(p.blockedTaskCount ?? 0) > 0 && (
-                        <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
-                          {p.blockedTaskCount} blocked
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4">{p.outstandingDependencyCount} open</td>
-                    <td className="py-3">
-                      {p.managers.length > 0
-                        ? p.managers.map((m) => m.displayName).join(', ')
-                        : 'Unassigned'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {projectOverview.upcomingDeadlines.length > 0 && (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
-            <strong>Upcoming Deadlines (next 14 days):</strong>{' '}
-            {projectOverview.upcomingDeadlines
-              .map((p) => `${p.projectKey} (${p.targetEndDate})`)
-              .join(', ')}
-          </div>
-        )}
-      </section>
-
-      {/* Resource Assignments */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-900">Resource Assignments</h2>
-          <Link
-            href="/manager/allocations"
-            className="text-xs font-medium text-indigo-600 hover:underline"
-          >
-            Manage Assignments &rarr;
-          </Link>
-        </div>
-
-        {resourceOverview.inactiveWithUnresolvedAllocations.length > 0 && (
-          <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-            <strong>Attention:</strong>{' '}
-            {resourceOverview.inactiveWithUnresolvedAllocations
-              .map((item) => `${item.membership.displayName} (${item.unresolvedAllocationCount} open allocations)`)
-              .join(', ')}{' '}
-            have inactive memberships with unresolved allocations.
-          </div>
-        )}
-
-        {resourceOverview.items.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-500">No active Resources in the company yet.</p>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {resourceOverview.items.map((r) => (
-              <div
-                key={r.membership.documentId}
-                className="rounded-lg border border-slate-200 p-4 transition duration-150 hover:border-emerald-300 hover:bg-emerald-50/20 hover:shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-slate-100 text-left">
+                    <thead className="bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-5 py-3">Project</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Members</th>
+                        <th className="px-4 py-3">Open Issues</th>
+                        <th className="px-4 py-3">Timeline</th>
+                        <th className="px-4 py-3 text-right">
+                          <span className="sr-only">Open</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {filteredProjects.slice(0, 6).map((p) => {
+                        const st = STATUS_STYLE[p.status] ?? STATUS_STYLE.PLANNING;
+                        const timeline =
+                          p.plannedStartDate || p.targetEndDate
+                            ? `${p.plannedStartDate ? formatCalendarDate(p.plannedStartDate) : '—'} – ${p.targetEndDate ? formatCalendarDate(p.targetEndDate) : '—'}`
+                            : '—';
+                        return (
+                          <tr key={p.documentId} className="group transition hover:bg-slate-50/70">
+                            <td className="px-5 py-3.5">
+                              <Link
+                                href={`/manager/projects/${p.documentId}`}
+                                className="flex items-center gap-3"
+                              >
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-blue-600">
+                                  {getInitials(p.name)}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-600">
+                                    {p.name}
+                                  </p>
+                                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                                    {p.projectKey}
+                                  </p>
+                                </div>
+                              </Link>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${st.pill}`}
+                              >
+                                <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                                {st.label}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-sm font-medium text-slate-700">
+                              {p.assignedResourcesCount}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold">
+                              <span className={p.openIssuesCount > 0 ? 'text-rose-600' : 'text-slate-700'}>
+                                {p.openIssuesCount}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-500">
+                              {timeline}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                              <Link
+                                href={`/manager/projects/${p.documentId}`}
+                                aria-label={`Open ${p.name}`}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                              >
+                                •••
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-100 bg-white px-5 py-3 text-xs">
+                  <span className="text-slate-500">
+                    Showing {Math.min(6, filteredProjects.length)} of {projectOverview.totalProjects} projects
+                  </span>
                   <Link
-                    href={`/manager/resources/${r.membership.documentId}`}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 hover:text-indigo-600"
+                    href="/manager/projects"
+                    className="font-semibold text-blue-600 hover:text-blue-800"
                   >
-                    <RoleIconBadge membershipType="RESOURCE" size="xs" />
-                    <span>{r.membership.displayName || r.membership.user?.email}</span>
+                    View all projects →
                   </Link>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                    {r.activeProjectsCount} active project{r.activeProjectsCount === 1 ? '' : 's'}
-                  </span>
                 </div>
+              </>
+            )}
+          </section>
 
-                {r.currentProjects.length > 0 ? (
-                  <ul className="mt-3 space-y-1 text-xs text-slate-600">
-                    {r.currentProjects.map((cp, idx) => (
-                      <li key={idx}>
-                        <span className="font-medium text-slate-800">{cp.projectKey}</span> —{' '}
-                        {cp.responsibility} ({cp.status})
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-3 text-xs text-slate-500">No active current-date assignments.</p>
-                )}
+          {/* Right: Needs Attention + Recent Activity */}
+          <div className="space-y-5 lg:col-span-4">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">Needs attention</h3>
+                <span className="text-xs font-medium text-slate-400">
+                  {(totalOpenIssues > 0 ? 1 : 0) + (dailyUpdatesOverview.missingUpdatesCount > 0 ? 1 : 0)}{' '}
+                  {(totalOpenIssues > 0 ? 1 : 0) + (dailyUpdatesOverview.missingUpdatesCount > 0 ? 1 : 0) === 1
+                    ? 'item'
+                    : 'items'}
+                </span>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Tasks & Dependencies Highlights */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Overdue &amp; Blocked Tasks
-          </h2>
-          {taskDependencyOverview.overdueTasks.length === 0 &&
-          taskDependencyOverview.blockedTasks.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500">
-              No overdue or dependency-blocked tasks right now.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-2.5 text-xs">
-              {taskDependencyOverview.overdueTasks.map((t) => (
-                <div
-                  key={`od-${t.documentId}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50/50 p-3"
-                >
-                  <div>
-                    <Link
-                      href={`/manager/tasks/${t.documentId}`}
-                      className="font-semibold text-slate-900 hover:text-indigo-600"
-                    >
-                      {t.title}
-                    </Link>
-                    <p className="text-slate-600">
-                      {t.project?.projectKey} • Due {t.plannedDueDate} • {t.status}
-                    </p>
-                  </div>
-                  <TaskScheduleBadge
-                    state={t.scheduleState ?? 'OVERDUE'}
-                    label={t.scheduleStateLabel}
-                  />
-                </div>
-              ))}
-              {taskDependencyOverview.blockedTasks.map((bt) => (
-                <div
-                  key={`bl-${bt.documentId}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/50 p-3"
-                >
-                  <div>
-                    <Link
-                      href={`/manager/tasks/${bt.documentId}`}
-                      className="font-semibold text-slate-900 hover:text-indigo-600"
-                    >
-                      {bt.title}
-                    </Link>
-                    <p className="text-slate-600">
-                      Blocked by {bt.blockingDependency.category} (
-                      {bt.blockingDependency.status})
-                    </p>
-                  </div>
-                  <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
-                    Blocked
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Unresolved Dependencies &amp; Affected Projects
-          </h2>
-          {taskDependencyOverview.dependencies.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500">No unresolved project dependencies.</p>
-          ) : (
-            <div className="mt-3 space-y-2.5 text-xs">
-              {taskDependencyOverview.dependencies.slice(0, 6).map((d) => (
-                <div
-                  key={d.documentId}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3"
-                >
-                  <div>
+              {totalOpenIssues === 0 && dailyUpdatesOverview.missingUpdatesCount === 0 ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  Everything is on track. No open issues or pending updates right now.
+                </p>
+              ) : (
+                <div className="mt-3 divide-y divide-slate-100">
+                  {totalOpenIssues > 0 && (
                     <Link
                       href={
-                        d.dependentTask
-                          ? `/manager/tasks/${d.dependentTask.documentId}`
-                          : '/manager/tasks'
+                        projectIssuesOverview.recentIssues[0]?.documentId
+                          ? `/manager/issues/${projectIssuesOverview.recentIssues[0].documentId}`
+                          : '/manager/issues'
                       }
-                      className="font-semibold text-slate-900 hover:text-indigo-600"
+                      className="flex items-start gap-3 py-3 transition hover:opacity-80 first:pt-1"
                     >
-                      {d.dependentTask?.title || d.externalTitle || 'Dependency'}
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-xs font-bold text-amber-600">
+                        !
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-900">
+                          Issue reported -{' '}
+                          {projectIssuesOverview.recentIssues[0]?.project?.name || 'Workspace'}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {totalOpenIssues} open issue{totalOpenIssues === 1 ? '' : 's'} need
+                          {totalOpenIssues === 1 ? 's' : ''} a review.
+                        </p>
+                      </div>
                     </Link>
-                    <p className="text-slate-600">
-                      {d.project?.projectKey} • {d.category}
-                      {d.relationshipType ? ` (${d.relationshipType})` : ''}
-                      {d.predecessorTask ? ` <- ${d.predecessorTask.title}` : ''}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-semibold ${
-                      d.status === 'CRITICAL'
-                        ? 'bg-rose-100 text-rose-700'
-                        : d.status === 'DELAYED'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {d.status}
-                  </span>
+                  )}
+                  {dailyUpdatesOverview.missingUpdatesCount > 0 && (
+                    <Link
+                      href="/manager/daily-updates"
+                      className="flex items-start gap-3 py-3 transition hover:opacity-80 last:pb-0"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-xs font-bold text-orange-600">
+                        ◷
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-900">
+                          Daily updates pending
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {dailyUpdatesOverview.missingUpdatesCount} team member
+                          {dailyUpdatesOverview.missingUpdatesCount === 1 ? '' : 's'} haven&apos;t
+                          submitted today.
+                        </p>
+                      </div>
+                    </Link>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="text-sm font-bold text-slate-900">Recent activity</h3>
+              {recentActivity.length === 0 ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  No activity yet — start by inviting a member or creating a project.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-3.5">
+                  {recentActivity.slice(0, 5).map((act) => (
+                    <Link
+                      key={act.id}
+                      href={act.href}
+                      className="flex items-start gap-3 transition hover:opacity-80"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-600">
+                        {getInitials(act.actorName)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-900">
+                          {act.actorName} {act.summary}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {formatTimestamp(act.timestamp)}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
       </div>
 
-      {/* Daily Updates (Read-Only) */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
+      {/* Team Activity — Unified Full-Width Tabbed Section */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Recent Daily Updates</h2>
+            <h2 className="text-base font-bold text-slate-900">Team Activity</h2>
             <p className="text-xs text-slate-500">
-              Submitted today: {dailyUpdatesOverview.submittedTodayCount} (Read-only)
+              Latest daily updates and reported project issues across your workspace.
             </p>
           </div>
           <Link
-            href="/manager/daily-updates"
-            className="text-xs font-medium text-indigo-600 hover:underline"
+            href={teamActivityTab === 'updates' ? '/manager/daily-updates' : '/manager/issues'}
+            className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline"
           >
-            All Updates &rarr;
+            View all {teamActivityTab === 'updates' ? 'daily updates' : 'reported issues'} →
           </Link>
         </div>
-        {dailyUpdatesOverview.recentUpdates.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-500">No daily updates submitted yet.</p>
+
+        {/* Horizontal Tab Bar */}
+        <div
+          role="tablist"
+          aria-label="Team Activity"
+          className="flex gap-6 border-b border-slate-200 px-6"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={teamActivityTab === 'updates'}
+            onClick={() => setTeamActivityTab('updates')}
+            className={`whitespace-nowrap border-b-2 py-2.5 text-xs font-semibold transition ${
+              teamActivityTab === 'updates'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Daily Updates ({dedupedUpdates.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={teamActivityTab === 'issues'}
+            onClick={() => setTeamActivityTab('issues')}
+            className={`whitespace-nowrap border-b-2 py-2.5 text-xs font-semibold transition ${
+              teamActivityTab === 'issues'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Reported Issues ({dedupedIssues.length})
+          </button>
+        </div>
+
+        {/* Tab Content */}
+        <div className="min-h-[320px]">
+          {teamActivityTab === 'updates' ? (
+          dedupedUpdates.length === 0 ? (
+            <div className="px-6 py-10 text-center text-xs text-slate-500">
+              No daily updates submitted yet. They&apos;ll appear here as your team posts them.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {dedupedUpdates.map((u) => {
+                const memberName = u.resourceMembership?.displayName || 'Member';
+                const projectName = u.project?.name || 'Project';
+                return (
+                  <Link
+                    key={u.documentId}
+                    href={`/manager/daily-updates/${u.documentId}`}
+                    className="flex flex-col gap-2 px-6 py-4 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">
+                        {getInitials(memberName)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                          <span className="font-semibold text-slate-900">{memberName}</span>
+                          <span className="text-slate-300">•</span>
+                          <span className="font-medium text-slate-700">{projectName}</span>
+                          <span className="text-slate-300">•</span>
+                          <span className="text-slate-500">{formatCalendarDate(u.updateDate)}</span>
+                        </div>
+                        <p className="mt-1 line-clamp-1 text-xs text-slate-600">
+                          {u.completedWork}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center justify-between gap-3 pl-12 text-xs sm:justify-end sm:pl-0">
+                      <span className="text-[11px] text-slate-400">
+                        {u.submittedAt ? formatTimestamp(u.submittedAt) : 'Submitted'}
+                      </span>
+                      <span className="font-semibold text-indigo-600">View →</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )
+        ) : dedupedIssues.length === 0 ? (
+          <div className="px-6 py-10 text-center text-xs text-slate-500">
+            All clear — no project issues have been reported by your team.
+          </div>
         ) : (
-          <div className="mt-3 grid grid-cols-1 gap-3 text-xs md:grid-cols-2">
-            {dailyUpdatesOverview.recentUpdates.slice(0, 6).map((u) => (
-              <Link
-                key={u.documentId}
-                href={`/manager/daily-updates/${u.documentId}`}
-                className="block rounded-lg border border-slate-200 p-3 transition duration-150 hover:border-indigo-300 hover:bg-indigo-50/20 hover:shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
-                    <RoleIconBadge membershipType="RESOURCE" size="xs" />
-                    <span>{u.resourceMembership?.displayName || 'Resource'}</span>
-                  </span>
-                  <span className="text-slate-500">
-                    {u.updateDate} • {u.project ? u.project.projectKey : 'General'} • {u.status}
-                  </span>
-                </div>
-                <p className="mt-1 line-clamp-1 text-slate-700">Done: {u.completedWork}</p>
-                <p className="line-clamp-1 text-slate-500">Plan: {u.plannedWork}</p>
-              </Link>
-            ))}
+          <div className="divide-y divide-slate-100">
+            {dedupedIssues.map((iss) => {
+              const reporterName = iss.reportedBy?.displayName || 'Member';
+              const projectName = iss.project?.name || 'Project';
+              return (
+                <Link
+                  key={iss.documentId}
+                  href={`/manager/issues/${iss.documentId}`}
+                  className="flex flex-col gap-2 px-6 py-4 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-xs font-bold text-amber-700">
+                      {getInitials(reporterName)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900">{iss.title}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                        <span className="font-medium text-slate-700">{projectName}</span>
+                        <span className="text-slate-300">•</span>
+                        <span>Reported by {reporterName}</span>
+                        <span className="text-slate-300">•</span>
+                        <span>{formatTimestamp(iss.createdAt)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pl-12 text-xs sm:justify-end sm:pl-0">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                      {friendlyStatus(iss.severity)}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                        ISSUE_STATUS_BADGE[iss.status] ?? ISSUE_STATUS_BADGE.OPEN
+                      }`}
+                    >
+                      {friendlyStatus(iss.status)}
+                    </span>
+                    <span className="ml-1 font-semibold text-indigo-600">View →</span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         )}
+        </div>
       </section>
     </div>
   );

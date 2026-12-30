@@ -20,11 +20,7 @@ export async function getServerSessionUser(): Promise<SanitizedUser | null> {
   }
 
   const companyStatus = res.data.company?.status;
-  const isOwnerPending =
-    companyStatus === 'PENDING_ACTIVATION' &&
-    res.data.membership?.membershipType === 'PRIMARY_OWNER';
-
-  if (!isOwnerPending && companyStatus !== 'ACTIVE') {
+  if (companyStatus === 'INACTIVE') {
     return null;
   }
 

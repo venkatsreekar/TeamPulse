@@ -36,3 +36,17 @@ export async function PATCH(
   });
   return forwardStrapiResponse(result);
 }
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ documentId: string }> }
+) {
+  const csrfError = verifyCsrfOrigin(request);
+  if (csrfError) return csrfError;
+
+  const { documentId } = await context.params;
+  const result = await strapiServerFetch(`/kb-articles/${encodeURIComponent(documentId)}`, {
+    method: 'DELETE',
+  });
+  return forwardStrapiResponse(result);
+}

@@ -8,7 +8,6 @@ import {
 } from '../../../utils/allocation-capacity';
 import {
   assertCanManageProject,
-  assertCanManageResource,
   isManagerPortalMembership,
   sanitizeCompany,
   sanitizeCompanyMembership,
@@ -241,19 +240,7 @@ export default {
       };
       return;
     }
-    try {
-      await assertCanManageResource(strapi, Number(company.id), actorMembership, Number(resource.id));
-    } catch (err: any) {
-      ctx.status = 403;
-      ctx.body = {
-        error: {
-          status: 403,
-          name: 'ForbiddenError',
-          message: err?.message || 'You can only allocate resources belonging to teams you manage',
-        },
-      };
-      return;
-    }
+    // Single workspace Manager has authority to assign any active company Resource.
     if (project.status === 'ARCHIVED') {
       throw new ValidationError('Cannot allocate Resources to an archived project');
     }

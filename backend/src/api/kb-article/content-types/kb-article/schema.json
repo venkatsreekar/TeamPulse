@@ -61,6 +61,23 @@
       "default": "DRAFT",
       "required": true
     },
+    "resourceType": {
+      "type": "enumeration",
+      "enum": ["KT_DOC", "RECORDING_VIDEO", "NOTES"],
+      "default": "KT_DOC",
+      "required": false
+    },
+    "videoUrl": {
+      "type": "string",
+      "required": false,
+      "maxLength": 1000
+    },
+    "attachments": {
+      "type": "media",
+      "multiple": true,
+      "required": false,
+      "allowedTypes": ["files", "videos", "images"]
+    },
     "company": {
       "type": "relation",
       "relation": "manyToOne",

@@ -1,14 +1,13 @@
 import { redirect } from 'next/navigation';
-import OnboardingCheckoutView from '@/components/OnboardingCheckoutView';
-import { requireServerUser } from '@/lib/auth';
-
-export const dynamic = 'force-dynamic';
+import { getServerSessionUser } from '@/lib/auth';
 
 export default async function OnboardingPage() {
-  const user = await requireServerUser();
-  if (user.membership?.membershipType !== 'PRIMARY_OWNER') {
-    redirect('/company');
+  const user = await getServerSessionUser();
+  if (!user) {
+    redirect('/manager/login');
   }
-
-  return <OnboardingCheckoutView user={user} />;
+  if (user.membership?.membershipType === 'RESOURCE') {
+    redirect('/resource/dashboard');
+  }
+  redirect('/manager/dashboard');
 }

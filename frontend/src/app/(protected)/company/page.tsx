@@ -1,14 +1,15 @@
 import { redirect } from 'next/navigation';
-import CompanyHubView from '@/components/CompanyHubView';
 import { requireServerUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CompanyPage() {
   const user = await requireServerUser();
-  if (user.company?.status === 'PENDING_ACTIVATION') {
-    redirect('/onboarding');
+  if (
+    user.membership?.membershipType === 'MANAGER' ||
+    user.membership?.membershipType === 'PRIMARY_OWNER'
+  ) {
+    redirect('/manager/settings');
   }
-
-  return <CompanyHubView user={user} />;
+  redirect('/resource/dashboard');
 }

@@ -116,14 +116,20 @@ export default {
       throw new ValidationError('Please provide a valid email address');
     }
 
-    const invitedRole =
-      body.invitedRole !== undefined
-        ? validateEnum(body.invitedRole, INVITABLE_ROLES, 'invitedRole')
-        : 'RESOURCE';
-
-    if (invitedRole === 'MANAGER' && !isPrimaryOwnerMembership(actorMembership.membershipType)) {
-      throw new ForbiddenError('Only the Primary Owner can invite Managers');
+    const rawRole = body.invitedRole !== undefined ? String(body.invitedRole).trim().toUpperCase() : 'RESOURCE';
+    if (rawRole === 'MANAGER' || rawRole === 'PRIMARY_OWNER') {
+      ctx.status = 403;
+      ctx.body = {
+        data: null,
+        error: {
+          status: 403,
+          name: 'ForbiddenError',
+          message: 'Only one Manager is allowed per workspace. Manager invitations are disabled.',
+        },
+      };
+      return;
     }
+    const invitedRole = validateEnum(rawRole, INVITABLE_ROLES, 'invitedRole');
 
     const existingUser = await strapi.db.query(USER_UID).findOne({
       where: { email },

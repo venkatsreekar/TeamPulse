@@ -7,6 +7,7 @@ import { getUserDisplayName, getUserInitials, isContributorRole } from '@/lib/fo
 import type { SanitizedUser } from '@/types/teampulse';
 import { ActiveBadge, InactiveBadge, RoleBadge } from './Badges';
 import IssueNotificationsBell from './IssueNotificationsBell';
+import DailyRemindersBell from './DailyRemindersBell';
 import {
   BlockersIcon,
   ChevronDownIcon,
@@ -38,23 +39,18 @@ const LEGACY_NAV_ITEMS = [
 
 const V2_MANAGER_NAV_ITEMS = [
   { href: '/manager/dashboard', label: 'Dashboard', icon: DashboardIcon },
-  { href: '/company', label: 'Company & Access', icon: TeamIcon },
-  { href: '/manager/teams', label: 'Teams', icon: TeamIcon },
   { href: '/manager/projects', label: 'Projects', icon: TasksIcon },
-  { href: '/manager/resources', label: 'Resources', icon: UserIcon },
-  { href: '/manager/allocations', label: 'Allocations', icon: DashboardIcon },
-  { href: '/manager/tasks', label: 'Tasks & Dependencies', icon: TasksIcon },
+  { href: '/manager/resources', label: 'Team Members', icon: UserIcon },
   { href: '/manager/daily-updates', label: 'Daily Updates', icon: UpdatesIcon },
+  { href: '/manager/settings', label: 'Settings', icon: TeamIcon },
 ];
 
 const V2_RESOURCE_NAV_ITEMS = [
   { href: '/resource/dashboard', label: 'Dashboard', icon: DashboardIcon },
-  { href: '/company', label: 'Company & Access', icon: TeamIcon },
-  { href: '/resource/teams', label: 'My Teams', icon: TeamIcon },
-  { href: '/resource/my-work', label: 'My Work', icon: DashboardIcon },
-  { href: '/resource/my-work/allocations', label: 'My Allocations', icon: TasksIcon },
-  { href: '/resource/my-work/tasks', label: 'My Tasks', icon: TasksIcon },
+  { href: '/resource/my-projects', label: 'My Projects', icon: TasksIcon },
   { href: '/resource/daily-updates', label: 'Daily Updates', icon: UpdatesIcon },
+  { href: '/resource/issues', label: 'Report a Problem', icon: BlockersIcon },
+  { href: '/resource/my-work/allocations', label: 'My Profile', icon: UserIcon },
 ];
 
 const V2_PENDING_OWNER_NAV_ITEMS = [
@@ -97,13 +93,12 @@ export default function AppShell({ user, children }: AppShellProps) {
   const displayName = getUserDisplayName(user);
   const initials = getUserInitials(user);
   const roleName =
-    user.membership?.membershipType === 'PRIMARY_OWNER'
-      ? 'Primary Owner'
-      : user.membership?.membershipType === 'MANAGER'
-        ? 'Manager'
-        : user.membership?.membershipType === 'RESOURCE'
-          ? 'Resource'
-          : user.role?.name ?? 'Developer';
+    user.membership?.membershipType === 'PRIMARY_OWNER' ||
+    user.membership?.membershipType === 'MANAGER'
+      ? 'Manager'
+      : user.membership?.membershipType === 'RESOURCE'
+        ? 'Resource'
+        : user.role?.name ?? 'Developer';
   const subtitle = user.company?.name
     ? `${user.company.name} • ${roleName}`
     : isContributorRole(roleName)
@@ -305,6 +300,7 @@ export default function AppShell({ user, children }: AppShellProps) {
             <div className="flex shrink-0 items-center gap-2.5">
               {(user.membership?.membershipType === 'PRIMARY_OWNER' ||
                 user.membership?.membershipType === 'MANAGER') && <IssueNotificationsBell />}
+              {user.membership?.membershipType === 'RESOURCE' && <DailyRemindersBell />}
               <div ref={profileContainerRef} className="relative shrink-0">
               <button
                 ref={profileTriggerRef}

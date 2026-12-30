@@ -281,7 +281,7 @@ export default function ResourceMyWorkView({
         <div>
           <div className="flex items-center gap-2">
             <RoleIconBadge membershipType="RESOURCE" size="sm" />
-            <h2 className="text-xl font-bold text-slate-900">My Project Allocations</h2>
+            <h2 className="text-xl font-bold text-slate-900">My Profile &amp; Assignments</h2>
           </div>
           <p className="text-xs text-slate-500">
             {profile.displayName} • {profile.designation ?? 'Resource'} •{' '}
@@ -289,10 +289,10 @@ export default function ResourceMyWorkView({
           </p>
         </div>
         <Link
-          href="/resource/my-work"
+          href="/resource/my-projects"
           className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-slate-50"
         >
-          Back to My Work
+          Back to My Projects
         </Link>
       </div>
 
@@ -316,9 +316,9 @@ export default function ResourceMyWorkView({
           </span>
         </div>
         <div className="rounded-3xl border border-white/80 bg-white/85 p-4 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500">My Teams</span>
+          <span className="text-xs font-semibold text-slate-500">Past Assignments</span>
           <span className="mt-1 block text-2xl font-bold text-slate-900">
-            {profile.teams.length}
+            {historicalAllocs.length}
           </span>
         </div>
       </section>

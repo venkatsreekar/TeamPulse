@@ -29,6 +29,7 @@ export default function DailyUpdateDetailView({
   const [completedWork, setCompletedWork] = useState('');
   const [plannedWork, setPlannedWork] = useState('');
   const [additionalNotes, setAdditionalNotes] = useState('');
+  const [issuesOrAssistanceNeeded, setIssuesOrAssistanceNeeded] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -46,6 +47,7 @@ export default function DailyUpdateDetailView({
         setCompletedWork(data.completedWork || '');
         setPlannedWork(data.plannedWork || '');
         setAdditionalNotes(data.additionalNotes || '');
+        setIssuesOrAssistanceNeeded(data.issuesOrAssistanceNeeded || '');
         setError(null);
       })
       .catch((err) => {
@@ -72,6 +74,7 @@ export default function DailyUpdateDetailView({
           completedWork,
           plannedWork,
           additionalNotes: additionalNotes.trim() || null,
+          issuesOrAssistanceNeeded: issuesOrAssistanceNeeded.trim() || null,
           ...(submitNow ? { status: 'SUBMITTED' } : {}),
         }),
       });
@@ -187,6 +190,17 @@ export default function DailyUpdateDetailView({
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900"
               />
             </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Issues or Assistance Needed
+              </label>
+              <textarea
+                rows={2}
+                value={issuesOrAssistanceNeeded}
+                onChange={(e) => setIssuesOrAssistanceNeeded(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900"
+              />
+            </div>
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
@@ -232,25 +246,16 @@ export default function DailyUpdateDetailView({
                 </p>
               </div>
             )}
-          </div>
-        )}
-
-        {(entry.relatedAssignments.length > 0 || entry.relatedDependencies.length > 0) && (
-          <div className="mt-6 border-t border-slate-200 pt-4">
-            <h2 className="text-sm font-semibold text-slate-900">Linked Work Items</h2>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              {entry.relatedAssignments.map((a) => (
-                <span key={a.documentId} className="rounded-md bg-indigo-50 px-2.5 py-1 text-indigo-700">
-                  Task: {a.task?.title || a.documentId} ({a.task?.status})
-                </span>
-              ))}
-              {entry.relatedDependencies.map((d) => (
-                <span key={d.documentId} className="rounded-md bg-rose-50 px-2.5 py-1 text-rose-700">
-                  Dependency ({d.category} • {d.status}):{' '}
-                  {d.externalTitle || d.dependentTask?.title || d.documentId}
-                </span>
-              ))}
-            </div>
+            {entry.issuesOrAssistanceNeeded && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                  Issues or Assistance Needed
+                </h2>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-amber-900">
+                  {entry.issuesOrAssistanceNeeded}
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>

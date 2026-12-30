@@ -6,7 +6,7 @@ const { UnauthorizedError, ForbiddenError, ValidationError } = errors;
 export const MEMBERSHIP_TYPES = ['PRIMARY_OWNER', 'MANAGER', 'RESOURCE'] as const;
 export type MembershipType = (typeof MEMBERSHIP_TYPES)[number];
 
-export const INVITABLE_ROLES = ['MANAGER', 'RESOURCE'] as const;
+export const INVITABLE_ROLES = ['RESOURCE'] as const;
 export type InvitableRole = (typeof INVITABLE_ROLES)[number];
 
 export const PORTAL_TYPES = ['manager', 'resource'] as const;
@@ -22,11 +22,11 @@ const USER_UID = 'plugin::users-permissions.user';
 const MEMBERSHIP_UID = 'api::company-membership.company-membership';
 
 export function isPrimaryOwnerMembership(membershipType?: string | null): boolean {
-  return membershipType === 'PRIMARY_OWNER';
+  return membershipType === 'PRIMARY_OWNER' || membershipType === 'MANAGER';
 }
 
 export function isManagerPortalMembership(membershipType?: string | null): boolean {
-  return membershipType === 'PRIMARY_OWNER' || membershipType === 'MANAGER';
+  return membershipType === 'MANAGER' || membershipType === 'PRIMARY_OWNER';
 }
 
 export function isResourcePortalMembership(membershipType?: string | null): boolean {
@@ -42,7 +42,7 @@ export function assertPortalAccess(membershipType: string | null | undefined, po
   }
   if (portal === 'resource') {
     if (!isResourcePortalMembership(membershipType)) {
-      throw new ForbiddenError('Managers and Primary Owners must sign in through the Manager portal');
+      throw new ForbiddenError('Managers must sign in through the Manager portal');
     }
     return;
   }
@@ -80,6 +80,9 @@ export function sanitizeCompany(company: any) {
     name: String(company.name ?? ''),
     slug: String(company.slug ?? ''),
     status: String(company.status ?? 'PENDING_ACTIVATION') as CompanyStatus,
+    timezone: String(company.timezone || 'Asia/Kolkata'),
+    morningPlanDeadline: String(company.morningPlanDeadline || '10:30'),
+    eodReportDeadline: String(company.eodReportDeadline || '18:30'),
     createdAt: company.createdAt ?? null,
     updatedAt: company.updatedAt ?? null,
   };
@@ -211,28 +214,7 @@ export async function resolveAuthenticatedTenantContext(
     throw new ForbiddenError('Your company workspace is currently inactive');
   }
 
-  if (membership.company.status === 'PENDING_ACTIVATION' && !options?.allowPendingActivation) {
-    throw new ForbiddenError('Company workspace is pending subscription activation');
-  }
-
-  if (!options?.allowPendingActivation) {
-    const subscription = await strapi.db.query('api::subscription.subscription').findOne({
-      where: { company: { id: membership.company.id } },
-    });
-
-    if (!subscription || subscription.status !== 'ACTIVE') {
-      throw new ForbiddenError('Company subscription is inactive or expired');
-    }
-
-    if (subscription.expiryDate && new Date(subscription.expiryDate).getTime() <= Date.now()) {
-      await strapi.documents('api::subscription.subscription').update({
-        documentId: subscription.documentId,
-        data: { status: 'EXPIRED' },
-      }).catch(() => {});
-      throw new ForbiddenError('Company subscription has expired');
-    }
-  }
-
+  // Subscription and PENDING_ACTIVATION gates are retired in the simplified architecture.
   ctx.state.company = membership.company;
   ctx.state.membership = membership;
   ctx.state.tenantUser = user;
@@ -255,17 +237,9 @@ export async function invalidateUserRefreshTokens(strapi: any, userId: number | 
   }
 }
 
-export function hasManagerAuthority(actorMembership: any, entityWithManagers: any): boolean {
+export function hasManagerAuthority(actorMembership: any, _entityWithManagers?: any): boolean {
   if (!actorMembership) return false;
-  if (isPrimaryOwnerMembership(actorMembership.membershipType)) return true;
-  if (!isManagerPortalMembership(actorMembership.membershipType)) return false;
-
-  const managers = Array.isArray(entityWithManagers?.managers) ? entityWithManagers.managers : [];
-  return managers.some(
-    (m: any) =>
-      Number(m?.id) === Number(actorMembership.id) ||
-      (actorMembership.documentId && m?.documentId === actorMembership.documentId)
-  );
+  return isManagerPortalMembership(actorMembership.membershipType);
 }
 
 export function assertCanManageTeam(actorMembership: any, team: any) {

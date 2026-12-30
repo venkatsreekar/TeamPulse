@@ -122,11 +122,11 @@ export default function IssueNotificationsBell() {
               <p className="p-4 text-xs text-slate-500">No issue notifications yet.</p>
             ) : (
               items.map((n) => {
-                const href = n.issue?.taskDocumentId
-                  ? `/manager/tasks/${n.issue.taskDocumentId}`
+                const href = n.projectIssue?.documentId
+                  ? `/manager/issues/${n.projectIssue.documentId}`
                   : n.issue?.projectDocumentId
                     ? `/manager/projects/${n.issue.projectDocumentId}`
-                    : '/manager/tasks';
+                    : '/manager/issues';
                 return (
                   <Link
                     key={n.documentId}

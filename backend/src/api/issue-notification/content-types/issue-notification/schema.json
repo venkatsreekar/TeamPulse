@@ -27,6 +27,11 @@
       "relation": "manyToOne",
       "target": "api::task-issue.task-issue"
     },
+    "projectIssue": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-issue.project-issue"
+    },
     "eventType": {
       "type": "enumeration",
       "enum": ["ISSUE_REPORTED", "ISSUE_ASSIGNED", "ISSUE_COMMENTED", "ISSUE_STATUS_CHANGED"],

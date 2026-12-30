@@ -245,24 +245,26 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
               </span>
             </div>
 
-            <div className="mb-5 flex gap-2 rounded-xl bg-slate-100/90 p-1 text-xs font-semibold">
-              <Link
-                href={isManagerPortal ? '/manager/login' : '/resource/login'}
-                className={`flex-1 rounded-lg py-2 text-center transition ${
-                  !isSignup ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Sign In
-              </Link>
-              <Link
-                href={isManagerPortal ? '/manager/signup' : '/resource/signup'}
-                className={`flex-1 rounded-lg py-2 text-center transition ${
-                  isSignup ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {isManagerPortal ? 'Create Company' : 'Accept Invite'}
-              </Link>
-            </div>
+            {!isManagerPortal && (
+              <div className="mb-5 flex gap-2 rounded-xl bg-slate-100/90 p-1 text-xs font-semibold">
+                <Link
+                  href="/resource/login"
+                  className={`flex-1 rounded-lg py-2 text-center transition ${
+                    !isSignup ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/resource/signup"
+                  className={`flex-1 rounded-lg py-2 text-center transition ${
+                    isSignup ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Accept Invite
+                </Link>
+              </div>
+            )}
 
             <h1 className="text-xl font-bold tracking-tight text-slate-900">{title}</h1>
             <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
@@ -463,7 +465,7 @@ export default function PortalAuthView({ variant }: { variant: PortalAuthVariant
                 </>
               ) : (
                 <>
-                  Are you a Primary Owner or Manager?{' '}
+                  Are you the Manager?{' '}
                   <Link href="/manager/login" className="font-semibold text-blue-600 hover:underline">
                     Go to Manager Portal
                   </Link>

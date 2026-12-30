@@ -43,6 +43,10 @@
       "type": "text",
       "required": false
     },
+    "issuesOrAssistanceNeeded": {
+      "type": "text",
+      "required": false
+    },
     "status": {
       "type": "enumeration",
       "enum": ["DRAFT", "SUBMITTED"],

@@ -1,0 +1,69 @@
+{
+  "kind": "collectionType",
+  "collectionName": "daily_reminders",
+  "info": {
+    "singularName": "daily-reminder",
+    "pluralName": "daily-reminders",
+    "displayName": "Daily Reminder",
+    "description": "Idempotent in-app reminder history for missing Morning Plans and End-of-Day Reports"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "resourceMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "workingDate": {
+      "type": "date",
+      "required": true
+    },
+    "reminderType": {
+      "type": "enumeration",
+      "enum": ["MORNING_PLAN", "EOD_REPORT"],
+      "required": true
+    },
+    "uniqueKey": {
+      "type": "string",
+      "unique": true,
+      "private": true,
+      "required": true
+    },
+    "title": {
+      "type": "string",
+      "required": true,
+      "maxLength": 200
+    },
+    "message": {
+      "type": "text",
+      "required": true
+    },
+    "linkHref": {
+      "type": "string",
+      "required": true,
+      "maxLength": 300
+    },
+    "sentAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "deliveryStatus": {
+      "type": "enumeration",
+      "enum": ["IN_APP_SENT", "DISMISSED", "COMPLETED"],
+      "default": "IN_APP_SENT",
+      "required": true
+    },
+    "readAt": {
+      "type": "datetime",
+      "required": false
+    }
+  }
+}

@@ -13,7 +13,7 @@ export default {
       path: '/company/current',
       handler: 'company.updateCurrent',
       config: {
-        policies: ['global::is-primary-owner'],
+        policies: ['global::is-company-manager'],
       },
     },
     {

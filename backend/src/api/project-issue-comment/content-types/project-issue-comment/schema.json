@@ -1,0 +1,51 @@
+{
+  "kind": "collectionType",
+  "collectionName": "project_issue_comments",
+  "info": {
+    "singularName": "project-issue-comment",
+    "pluralName": "project-issue-comments",
+    "displayName": "ProjectIssueComment",
+    "description": "Immutable comments and status transition history for ProjectIssue"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "company": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company.company"
+    },
+    "projectIssue": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::project-issue.project-issue",
+      "inversedBy": "comments"
+    },
+    "authorMembership": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::company-membership.company-membership"
+    },
+    "body": {
+      "type": "text",
+      "required": true
+    },
+    "isStatusEvent": {
+      "type": "boolean",
+      "default": false,
+      "required": true
+    },
+    "previousStatus": {
+      "type": "string",
+      "required": false,
+      "maxLength": 40
+    },
+    "nextStatus": {
+      "type": "string",
+      "required": false,
+      "maxLength": 40
+    }
+  }
+}

@@ -15,7 +15,17 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Middlewar
   },
   'strapi::poweredBy',
   'strapi::query',
-  'strapi::body',
+  {
+    name: 'strapi::body',
+    config: {
+      formLimit: '1024mb',
+      jsonLimit: '256kb',
+      textLimit: '256kb',
+      formidable: {
+        maxFileSize: 1024 * 1024 * 1024, // 1 GB
+      },
+    },
+  },
   'strapi::session',
   'strapi::favicon',
   'strapi::public',
